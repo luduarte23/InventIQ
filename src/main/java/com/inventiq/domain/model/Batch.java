@@ -23,10 +23,20 @@ public class Batch {
     private BigDecimal discountPercent;
     private Long purchaseOrderId;       // null si el lote no vino de una orden
     private Long version;
+    private boolean manualDiscount;     // true si el descuento lo decidió el administrador (B13)
 
+    /** Lote con descuento automático: es el caso normal al recibir un pedido. */
     public Batch(Long id, Long productId, int quantityReceived, int quantityRemaining,
                  LocalDate expirationDate, Instant receivedAt, BigDecimal unitCost,
                  BigDecimal discountPercent, Long purchaseOrderId, Long version) {
+        this(id, productId, quantityReceived, quantityRemaining, expirationDate, receivedAt, unitCost,
+                discountPercent, purchaseOrderId, version, false);
+    }
+
+    public Batch(Long id, Long productId, int quantityReceived, int quantityRemaining,
+                 LocalDate expirationDate, Instant receivedAt, BigDecimal unitCost,
+                 BigDecimal discountPercent, Long purchaseOrderId, Long version,
+                 boolean manualDiscount) {
         this.id = id;
         this.productId = Objects.requireNonNull(productId, "productId es obligatorio");
         if (quantityReceived < 0) {
@@ -48,6 +58,7 @@ public class Batch {
                 discountPercent == null ? BigDecimal.ZERO : discountPercent);
         this.purchaseOrderId = purchaseOrderId;
         this.version = version;
+        this.manualDiscount = manualDiscount;
     }
 
     /** Descuenta unidades de este lote. El orden FIFO entre lotes lo decide la regla de B. */
@@ -86,9 +97,27 @@ public class Batch {
         return expirationDate != null && expirationDate.isBefore(today);
     }
 
-    /** Qué porcentaje aplicar lo decide la regla de descuentos de C. */
+    /**
+     * Descuento automático. Qué porcentaje aplicar lo decide ExpiryDiscountCalculator (B12).
+     * Nunca pisa lo que decidió el administrador.
+     */
     public void applyDiscount(BigDecimal percent) {
+        if (manualDiscount) {
+            throw new IllegalStateException("El descuento del lote " + id
+                    + " lo decidió el administrador");
+        }
         this.discountPercent = validatePercent(percent);
+    }
+
+    /** El administrador fija el descuento; 0 significa que decidió no descontar (US-04 esc. 2). */
+    public void setManualDiscount(BigDecimal percent) {
+        this.discountPercent = validatePercent(percent);
+        this.manualDiscount = true;
+    }
+
+    /** Vuelve al descuento automático: el porcentaje actual queda hasta la próxima revisión. */
+    public void resumeAutomaticDiscount() {
+        this.manualDiscount = false;
     }
 
     private static BigDecimal validatePercent(BigDecimal percent) {
@@ -109,6 +138,7 @@ public class Batch {
     public BigDecimal getDiscountPercent() { return discountPercent; }
     public Long getPurchaseOrderId() { return purchaseOrderId; }
     public Long getVersion() { return version; }
+    public boolean isManualDiscount() { return manualDiscount; }
 
     @Override
     public boolean equals(Object o) {

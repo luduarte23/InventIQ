@@ -45,7 +45,7 @@ public class InMemoryBatchRepository implements BatchRepository {
             saved = new Batch(nextId, batch.getProductId(), batch.getQuantityReceived(),
                     batch.getQuantityRemaining(), batch.getExpirationDate(), batch.getReceivedAt(),
                     batch.getUnitCost(), batch.getDiscountPercent(), batch.getPurchaseOrderId(),
-                    batch.getVersion());
+                    batch.getVersion(), batch.isManualDiscount());
         }
         if (!batches.contains(saved)) {
             batches.add(saved);
@@ -63,9 +63,16 @@ public class InMemoryBatchRepository implements BatchRepository {
         return total;
     }
 
-    // La venta no usa este método.
+    /** Lotes con unidades que vencen antes de 'limit' (también los ya vencidos), como el repositorio real. */
     @Override
     public List<Batch> findExpiringBefore(LocalDate limit) {
-        return List.of();
+        List<Batch> expiring = new ArrayList<>();
+        for (Batch batch : batches) {
+            if (batch.hasExpirationDate() && batch.getExpirationDate().isBefore(limit)
+                    && !batch.isDepleted()) {
+                expiring.add(batch);
+            }
+        }
+        return expiring;
     }
 }

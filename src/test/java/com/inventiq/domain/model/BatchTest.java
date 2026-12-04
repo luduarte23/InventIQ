@@ -150,6 +150,62 @@ class BatchTest {
     // --- Descuento ---
 
     @Test
+    void aNewBatchHasAutomaticDiscount() {
+        assertFalse(batch(10).isManualDiscount());
+    }
+
+    @Test
+    void aManualDiscountIsRemembered() {
+        Batch batch = batch(10);
+
+        batch.setManualDiscount(new BigDecimal("12.50"));
+
+        assertEquals(new BigDecimal("12.50"), batch.getDiscountPercent());
+        assertTrue(batch.isManualDiscount());
+    }
+
+    @Test
+    void decidingNotToDiscountIsAlsoAManualDecision() {
+        Batch batch = batch(10);
+
+        batch.setManualDiscount(BigDecimal.ZERO);
+
+        assertTrue(batch.isManualDiscount());
+    }
+
+    @Test
+    void theAutomaticDiscountNeverOverwritesAManualOne() {
+        Batch batch = batch(10);
+        batch.setManualDiscount(new BigDecimal("12.50"));
+
+        assertThrows(IllegalStateException.class, () -> batch.applyDiscount(new BigDecimal("5")));
+        assertEquals(new BigDecimal("12.50"), batch.getDiscountPercent());
+    }
+
+    @Test
+    void resumingTheAutomaticDiscountKeepsThePercentageUntilTheNextReview() {
+        Batch batch = batch(10);
+        batch.setManualDiscount(new BigDecimal("12.50"));
+
+        batch.resumeAutomaticDiscount();
+
+        assertFalse(batch.isManualDiscount());
+        assertEquals(new BigDecimal("12.50"), batch.getDiscountPercent());
+        batch.applyDiscount(new BigDecimal("5"));
+        assertEquals(new BigDecimal("5"), batch.getDiscountPercent());
+    }
+
+    @Test
+    void aManualDiscountMustBeBetweenZeroAndOneHundred() {
+        Batch batch = batch(10);
+
+        assertThrows(IllegalArgumentException.class, () -> batch.setManualDiscount(new BigDecimal("-1")));
+        assertThrows(IllegalArgumentException.class, () -> batch.setManualDiscount(new BigDecimal("101")));
+        assertThrows(NullPointerException.class, () -> batch.setManualDiscount(null));
+        assertFalse(batch.isManualDiscount());
+    }
+
+    @Test
     void applyDiscountChangesThePercentage() {
         Batch batch = batch(5);
 
