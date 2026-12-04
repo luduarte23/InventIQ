@@ -5,6 +5,7 @@ import com.inventiq.application.pos.ScanResult;
 import com.inventiq.domain.model.Sale;
 import com.inventiq.domain.model.exception.DomainException;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -25,6 +26,10 @@ public class PosController {
 
     /** Nombre con el que se guarda la venta en curso en la sesión del cajero. */
     private static final String CURRENT_SALE = "currentSale";
+
+    /** Lo que ve el cajero si otro cajero está moviendo el mismo lote y los reintentos no alcanzan. */
+    static final String CONFLICT_MESSAGE =
+            "Otro cajero está vendiendo el mismo producto en este momento. Intenta otra vez.";
 
     private final SalesService salesService;
 
@@ -54,6 +59,9 @@ public class PosController {
         } catch (DomainException e) {
             // El error no corta la venta: se muestra el mensaje y lo ya escaneado sigue ahí.
             redirect.addFlashAttribute("error", e.getMessage());
+        } catch (ConcurrencyFailureException e) {
+            // B16: ni con los reintentos se pudo. No se descontó nada: basta con escanear otra vez.
+            redirect.addFlashAttribute("error", CONFLICT_MESSAGE);
         }
         return "redirect:/pos";
     }
@@ -88,6 +96,8 @@ public class PosController {
             redirect.addFlashAttribute("message", "Venta cancelada. Las unidades volvieron al inventario.");
         } catch (DomainException e) {
             redirect.addFlashAttribute("error", e.getMessage());
+        } catch (ConcurrencyFailureException e) {
+            redirect.addFlashAttribute("error", CONFLICT_MESSAGE);
         }
         return "redirect:/pos";
     }

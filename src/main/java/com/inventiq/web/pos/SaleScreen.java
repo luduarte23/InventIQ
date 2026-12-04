@@ -1,6 +1,7 @@
 package com.inventiq.web.pos;
 
 import com.inventiq.application.pos.ScanResult;
+import com.inventiq.domain.model.Product;
 import com.inventiq.domain.model.SaleItem;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -20,11 +21,15 @@ public class SaleScreen {
         this.saleId = saleId;
     }
 
-    /** Agrega a la pantalla las líneas de un escaneo (una por lote) y actualiza el total. */
+    /**
+     * Agrega a la pantalla las líneas de un escaneo (una por lote) y actualiza el total.
+     * Cada lote puede tener su propio descuento, así que la misma lectura puede mostrar dos precios.
+     */
     public void addScan(ScanResult result) {
-        String productName = result.product().getName();
+        Product product = result.product();
         for (SaleItem item : result.items()) {
-            lines.add(new SaleLineView(productName, item.getQuantity(), item.getUnitPrice(), item.subtotal()));
+            lines.add(new SaleLineView(product.getName(), item.getQuantity(), product.getSalePrice(),
+                    item.getDiscountPercent(), item.getUnitPrice(), item.subtotal()));
         }
         total = result.saleRunningTotal();
     }
