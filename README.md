@@ -160,7 +160,7 @@ La consola de H2 está en <http://localhost:8080/h2-console> y solo abre con la 
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"    # Windows (PowerShell)
 ```
 
-Los datos demo están en `src/main/resources/db/demo/R__datos_demo.sql` y solo se cargan con este perfil. Mientras se completan, en [`docs/parte-b-ventas.md`](docs/parte-b-ventas.md#probarlo-a-mano) hay un ejemplo de productos y lotes para cargar desde la consola de H2.
+Los datos demo están en `src/main/resources/db/demo/R__datos_demo.sql` y solo se cargan con este perfil. En [`docs/parte-b-ventas.md`](docs/parte-b-ventas.md#probarlo-a-mano) hay un ejemplo de venta para probar.
 
 Los mensajes de WhatsApp todavía no se envían: el notificador por defecto (`inventiq.notifier=log`) los escribe en la consola con la etiqueta `[WhatsApp simulado]`.
 
@@ -233,6 +233,7 @@ La interfaz de usuario está en español.
 | Pedidos                  | `/orders`        | Administrador          | Ver los pedidos, editar las líneas de un borrador, aprobarlo y enviarlo al proveedor                                                                                                 |
 | Recepción                | `/receiving`     | Administrador          | Registrar lo que llegó de un pedido (crea los lotes) y cerrar un pedido recibido en parte                                                                                            |
 | Inventario               | `/stock`         | Administrador          | Ver los lotes de cada producto y ajustar su cantidad indicando el motivo                                                                                                             |
+| Vencimientos             | `/discounts`     | Administrador          | Lotes por vencer con su riesgo y su descuento; lanzar la revisión diaria y decidir a mano el descuento de un lote                                                                    |
 | Productos                | `/products`      | Administrador          | Crear, editar, activar y desactivar productos                                                                                                                                        |
 | Proveedores              | `/suppliers`     | Administrador          | Crear, editar, activar y desactivar proveedores                                                                                                                                      |
 | Configuración            | `/settings`      | Administrador          | Presupuesto semanal, ventanas de cálculo y WhatsApp del administrador                                                                                                                |
@@ -312,7 +313,7 @@ Un solo proyecto Maven organizado por capas (`com.inventiq`):
 
 Las dependencias van en una sola dirección: `presentación (web, presentation) → application → domain ← infrastructure`. La prueba de ArchUnit lo verifica en cada build.
 
-La documentación está en [`docs/`](docs/): [`arquitectura.md`](docs/arquitectura.md) describe el sistema completo y [`parte-b-ventas.md`](docs/parte-b-ventas.md) el detalle de las ventas.
+La documentación está en [`docs/`](docs/): [`arquitectura.md`](docs/arquitectura.md) describe el sistema completo, [`parte-b-ventas.md`](docs/parte-b-ventas.md) el detalle de las ventas, [`parte-b-vencimientos.md`](docs/parte-b-vencimientos.md) el de los descuentos por vencimiento y [`escala-descuentos.md`](docs/escala-descuentos.md) la escala con sus ejemplos.
 
 ### Flujo de trabajo
 
