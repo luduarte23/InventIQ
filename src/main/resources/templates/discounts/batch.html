@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Descuento del lote')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: barra}"></header>
+
+<main class="contenido">
+    <h1 th:text="${batch.productName()}">Bocadillo de guayaba</h1>
+    <p th:text="${'Lote ' + batch.batchId() + ' · código ' + batch.barcode() + ' · vence el '
+                  + #temporals.format(batch.expirationDate(), 'dd/MM/yyyy') + ' (en ' + batch.daysToExpire() + ' días)'}"></p>
+
+    <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
+    <p class="mensaje error" th:if="${batch.needsDecision()}">
+        Este producto no tiene ventas recientes, así que el sistema no puede calcular un descuento.
+        Ponle uno a mano o sigue sin descuento.
+    </p>
+    <p class="mensaje error" th:if="${batch.soldBelowCost()}"
+       th:text="${'Con este descuento el lote se vende por debajo de su costo ($ ' + batch.unitCost() + ').'}"></p>
+
+    <div class="tabla-scroll">
+        <table>
+            <tbody>
+            <tr><th>Unidades que quedan</th><td th:text="${batch.unitsRemaining()}">15</td></tr>
+            <tr><th>Unidades en riesgo</th>
+                <td th:text="${batch.hasHistory()} ? ${batch.unitsAtRisk()} : 'Sin historial'">5</td></tr>
+            <tr><th>Precio de lista</th><td th:text="${'$ ' + batch.listPrice()}">$ 4000.00</td></tr>
+            <tr><th>Costo del lote</th><td th:text="${'$ ' + batch.unitCost()}">$ 3000.00</td></tr>
+            <tr><th>Descuento vigente</th>
+                <td th:text="${batch.discountText() + ' (' + batch.origin() + ')'}">5 % (Automático)</td></tr>
+            <tr><th>Precio con descuento</th><td th:text="${'$ ' + batch.priceWithDiscount()}">$ 3800.00</td></tr>
+            <tr><th>Descuento que calcula el sistema</th><td th:text="${batch.automaticText()}">5 %</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- La respuesta del administrador: un porcentaje, o seguir sin descuento (US-04 esc. 2). -->
+    <form method="post" th:action="@{/discounts/batches/{id}(id=${batch.batchId()})}" class="formulario-linea">
+        <label>Descuento manual (%)
+            <input type="number" name="percent" min="0" max="100" step="0.01" required>
+        </label>
+        <button type="submit">Guardar descuento</button>
+    </form>
+
+    <div class="acciones">
+        <form method="post" th:action="@{/discounts/batches/{id}(id=${batch.batchId()})}">
+            <input type="hidden" name="percent" value="0">
+            <button type="submit" class="secundario">Seguir sin descuento</button>
+        </form>
+        <form method="post" th:action="@{/discounts/batches/{id}/automatic(id=${batch.batchId()})}"
+              th:if="${batch.manual()}">
+            <button type="submit" class="secundario">Volver a automático</button>
+        </form>
+    </div>
+
+    <p><a th:href="@{/discounts}">Volver a vencimientos</a></p>
+</main>
+</body>
+</html>
