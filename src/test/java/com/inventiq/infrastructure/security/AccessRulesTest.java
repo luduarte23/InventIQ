@@ -68,7 +68,7 @@ class AccessRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/replenishment", "/orders", "/receiving", "/stock", "/settings", "/suppliers", "/products", "/admin", "/h2-console", "/ruta-que-no-existe"})
+    @ValueSource(strings = {"/replenishment", "/orders", "/receiving", "/stock", "/discounts", "/discounts/batches/1", "/settings", "/suppliers", "/products", "/admin", "/h2-console", "/ruta-que-no-existe"})
     void cashierIsForbiddenEverywhereElse(String url) throws Exception {
         mockMvc.perform(get(url).with(TestUsers.cashier()))
                 .andExpect(status().isForbidden());
@@ -113,6 +113,17 @@ class AccessRulesTest {
     }
 
     @Test
+    void cashierCannotDecideDiscounts() throws Exception {
+        mockMvc.perform(post("/discounts/review").with(TestUsers.cashier()).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/discounts/batches/1").param("percent", "90")
+                        .with(TestUsers.cashier()).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/discounts/batches/1/automatic").with(TestUsers.cashier()).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void cashierCannotReceiveOrders() throws Exception {
         mockMvc.perform(post("/receiving/1").with(TestUsers.cashier()).with(csrf()))
                 .andExpect(status().isForbidden());
@@ -148,6 +159,11 @@ class AccessRulesTest {
     @Test
     void adminCanOpenStock() throws Exception {
         mockMvc.perform(get("/stock").with(TestUsers.admin())).andExpect(status().isOk());
+    }
+
+    @Test
+    void adminCanOpenDiscounts() throws Exception {
+        mockMvc.perform(get("/discounts").with(TestUsers.admin())).andExpect(status().isOk());
     }
 
     @Test

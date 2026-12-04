@@ -18,7 +18,7 @@
     <div class="tabla-scroll" th:unless="${batches.isEmpty()}">
         <table>
             <thead>
-            <tr><th>Lote</th><th>Vence</th><th>Recibidas</th><th>Quedan</th><th>Ajustar a</th></tr>
+            <tr><th>Lote</th><th>Vence</th><th>Recibidas</th><th>Quedan</th><th>Descuento</th><th>Ajustar a</th></tr>
             </thead>
             <tbody>
             <tr th:each="b : ${batches}">
@@ -26,6 +26,12 @@
                 <td th:text="${b.expirationDate == null} ? 'No vence' : ${#temporals.format(b.expirationDate, 'dd/MM/yyyy')}">20/12/2026</td>
                 <td th:text="${b.quantityReceived}">50</td>
                 <td th:text="${b.quantityRemaining}">12</td>
+                <!-- B14: el descuento del lote se decide en Vencimientos; solo si el lote vence y tiene unidades. -->
+                <td>
+                    <a th:if="${b.expirationDate != null}" th:href="@{/discounts/batches/{id}(id=${b.id})}"
+                       th:text="${b.discountPercent + ' %'}">5.00 %</a>
+                    <span th:if="${b.expirationDate == null}">—</span>
+                </td>
                 <td>
                     <form method="post" th:action="@{/stock/{p}/batches/{b}(p=${product.productId()}, b=${b.id})}">
                         <input type="number" name="newQuantity" min="0" th:value="${b.quantityRemaining}" required>

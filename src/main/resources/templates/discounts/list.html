@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Vencimientos')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: barra}"></header>
+
+<main class="contenido">
+    <h1>Vencimientos y descuentos</h1>
+    <p>El sistema revisa estos lotes todos los días a las 6:00 a. m. y les pone descuento según los días
+        que les quedan y las unidades que no se alcanzan a vender. Entra a un lote para decidir su descuento.</p>
+
+    <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
+    <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
+    <p class="mensaje error" th:if="${pending > 0}"
+       th:text="${pending == 1 ? '1 lote necesita tu decisión: su producto no tiene ventas recientes.'
+                               : pending + ' lotes necesitan tu decisión: sus productos no tienen ventas recientes.'}"></p>
+
+    <form method="post" th:action="@{/discounts/review}">
+        <button type="submit">Revisar ahora</button>
+    </form>
+
+    <p th:if="${rows.isEmpty()}">No hay lotes perecederos por vencer.</p>
+
+    <div class="tabla-scroll" th:unless="${rows.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Producto</th><th>Lote</th><th>Vence</th><th>Días</th><th>Quedan</th><th>En riesgo</th>
+                <th>Descuento</th><th>Origen</th><th>Precio</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!-- Resaltado: sin historial y sin decisión del administrador (US-04 esc. 2). -->
+            <tr th:each="r : ${rows}" th:classappend="${r.needsDecision()} ? 'resaltada'">
+                <td th:text="${r.productName()}">Yogur de fresa</td>
+                <td><a th:href="@{/discounts/batches/{id}(id=${r.batchId()})}" th:text="${'Lote ' + r.batchId()}">Lote 12</a></td>
+                <td th:text="${#temporals.format(r.expirationDate(), 'dd/MM/yyyy')}">14/12/2026</td>
+                <td th:text="${r.daysToExpire()}">10</td>
+                <td th:text="${r.unitsRemaining()}">15</td>
+                <td th:text="${r.hasHistory()} ? ${r.unitsAtRisk()} : 'Sin historial'">5</td>
+                <td th:text="${r.discountText()}">5 %</td>
+                <td th:text="${r.origin()}">Automático</td>
+                <td th:text="${'$ ' + r.priceWithDiscount()}">$ 3800.00</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>
