@@ -1,5 +1,6 @@
 package com.inventiq.application.pos;
 
+import com.inventiq.application.concurrency.RetryOnConflict;
 import com.inventiq.domain.model.Batch;
 import com.inventiq.domain.model.Product;
 import com.inventiq.domain.model.Sale;
@@ -27,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * Solo conoce los puertos del dominio (interfaces). No sabe si detrás hay JPA, H2 o una
  * lista en memoria: por eso las pruebas lo arman a mano con repositorios falsos.
+ *
+ * Los métodos que mueven unidades de los lotes llevan @RetryOnConflict (B16): si otro cajero tocó
+ * el mismo lote a la vez, la operación se repite sola en vez de mostrar un error.
  */
 @Service
 public class SalesServiceImpl implements SalesService {
@@ -54,6 +58,7 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @RetryOnConflict
     @Transactional
     public ScanResult scan(Long saleId, String barcode, int quantity) {
         if (quantity <= 0) {
@@ -104,6 +109,7 @@ public class SalesServiceImpl implements SalesService {
     }
 
     @Override
+    @RetryOnConflict
     @Transactional
     public void cancelSale(Long saleId) {
         Sale sale = findOpenSale(saleId);
