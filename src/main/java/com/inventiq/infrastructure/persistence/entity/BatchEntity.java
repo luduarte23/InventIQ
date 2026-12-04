@@ -45,6 +45,10 @@ public class BatchEntity {
     @Column(name = "discount_percent", nullable = false)
     private BigDecimal discountPercent;
 
+    /** true si el descuento lo decidió el administrador; la columna la agrega V3 (B13). */
+    @Column(name = "manual_discount", nullable = false)
+    private boolean manualDiscount;
+
     @Column(name = "purchase_order_id")
     private Long purchaseOrderId;
 
@@ -67,6 +71,7 @@ public class BatchEntity {
         entity.receivedAt = batch.getReceivedAt();
         entity.unitCost = batch.getUnitCost();
         entity.discountPercent = batch.getDiscountPercent();
+        entity.manualDiscount = batch.isManualDiscount();
         entity.purchaseOrderId = batch.getPurchaseOrderId();
         entity.version = batch.getVersion();
         return entity;
@@ -75,6 +80,6 @@ public class BatchEntity {
     /** De la tabla al dominio. */
     public Batch toDomain() {
         return new Batch(id, productId, quantityReceived, quantityRemaining, expirationDate,
-                receivedAt, unitCost, discountPercent, purchaseOrderId, version);
+                receivedAt, unitCost, discountPercent, purchaseOrderId, version, manualDiscount);
     }
 }
