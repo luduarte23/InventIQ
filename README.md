@@ -107,7 +107,7 @@ La aplicación se empaqueta como un único JAR autocontenido (`inventiq.jar`) qu
 | Build         | Maven, con el wrapper (`./mvnw`) incluido                                                                                                |
 | Base de datos | H2 embebida, guardada en archivo; esquema con migraciones versionadas de Flyway                                                          |
 | Autenticación | Spring Security: por sesión, restringida por rol (Administrador / Cajero), contraseñas con hash BCrypt                                   |
-| API externa   | Sandbox de WhatsApp de Twilio, detrás de la interfaz `MessageNotifier` - _en desarrollo_ (por ahora, los mensajes se escriben en el log) |
+| API externa   | WhatsApp con Twilio, detrás de la interfaz `MessageNotifier`. Por defecto los mensajes se escriben en el log; ver [WhatsApp con Twilio]  | (#whatsapp-con-twilio)                                                                                                                                     |            
 | Pruebas       | JUnit, MockMvc con Spring Security Test, ArchUnit 1.5 y JaCoCo 0.8.16 (el build falla si la cobertura del dominio baja del 80 %)         |
 | CI            | GitHub Actions: `./mvnw verify` en cada pull request y en cada push a `main`; guarda el reporte de cobertura y el JAR ejecutable         |
 
@@ -162,7 +162,7 @@ La consola de H2 está en <http://localhost:8080/h2-console> y solo abre con la 
 
 Los datos demo están en `src/main/resources/db/demo/R__datos_demo.sql` y solo se cargan con este perfil. Mientras se completan, en [`docs/parte-b-ventas.md`](docs/parte-b-ventas.md#probarlo-a-mano) hay un ejemplo de productos y lotes para cargar desde la consola de H2.
 
-Los mensajes de WhatsApp todavía no se envían: el notificador por defecto (`inventiq.notifier=log`) los escribe en la consola con la etiqueta `[WhatsApp simulado]`.
+Por defecto los mensajes de WhatsApp no se envían: el notificador (`inventiq.notifier=log`) los escribe en la consola con la etiqueta `[WhatsApp simulado]`. Para enviarlos de verdad, ver [WhatsApp con Twilio](#whatsapp-con-twilio).
 
 ### Ejecutar el JAR
 
@@ -201,6 +201,33 @@ java -jar inventiq.jar --spring.h2.console.enabled=false --spring.jpa.show-sql=f
 ```
 
 Las contraseñas solo se toman al crear los usuarios en una base nueva; después quedan guardadas (con hash) en la base y las variables ya no son necesarias.
+
+### WhatsApp con Twilio
+
+InventIQ envía los pedidos a los proveedores por WhatsApp con la API de Twilio. Se activa con variables de entorno; las credenciales **nunca** se escriben en el código ni en `application.properties`.
+
+| Variable | Qué es |
+| --- | --- |
+| `INVENTIQ_NOTIFIER` | `twilio` para enviar por Twilio. Sin ella se usa el log |
+| `TWILIO_ACCOUNT_SID` | Account SID de la consola de Twilio |
+| `TWILIO_AUTH_TOKEN` | Auth Token de la consola de Twilio (secreto) |
+| `TWILIO_WHATSAPP_FROM` | Número de WhatsApp de Twilio que envía, por ejemplo `+17372212163` |
+| `TWILIO_CONTENT_SID` | Solo con una cuenta de prueba: la plantilla (`HX...`) que se envía en lugar del texto |
+
+En Git Bash:
+
+```bash
+export INVENTIQ_NOTIFIER=twilio
+export TWILIO_ACCOUNT_SID='AC...'
+export TWILIO_WHATSAPP_FROM='+1...'
+export TWILIO_CONTENT_SID='HX...'          # solo con cuenta de prueba
+read -s -p "Auth Token: " TWILIO_AUTH_TOKEN; echo; export TWILIO_AUTH_TOKEN
+./mvnw spring-boot:run
+```
+
+- **Cuenta de prueba de Twilio:** no permite enviar texto propio, solo las plantillas que da Twilio. Con `TWILIO_CONTENT_SID` se envía esa plantilla, y el texto completo del pedido queda en el log. Con una cuenta paga basta con no definir esa variable: se envía el texto real, sin cambiar el código.
+- **Destinatarios:** en la cuenta de prueba solo reciben los números verificados y unidos al entorno de prueba. Los proveedores de la demo tienen números ficticios: para la demo se cambia el WhatsApp de uno de ellos desde `/suppliers`.
+- **Si un envío falla** (número no unido, credenciales vencidas, Twilio caído), el pedido se envía igual y el administrador ve una alerta en su inicio.
 
 ### Inicio de sesión y roles
 
@@ -307,7 +334,7 @@ Un solo proyecto Maven organizado por capas (`com.inventiq`):
 | `domain.rules`        | Reglas de negocio puras: FIFO, ROP, MOQ, presupuesto y descuentos.                                                                                                                |
 | `domain.port`         | Interfaces que necesita el dominio: repositorios, notificador, auditoría y alertas.                                                                                               |
 | `application`         | Servicios de cada módulo (`security`, `pos`, `pricing`, `replenishment`, `purchasing`, `catalog`, `admin`).                                                                       |
-| `infrastructure`      | Persistencia JPA (entidades, repositorios y adaptadores), configuración y, más adelante, el adaptador de Twilio.                                                                  |
+| `infrastructure`      | Persistencia JPA (entidades, repositorios y adaptadores), configuración y el adaptador de Twilio.                                                                  |
 | `web`, `presentation` | Controladores y vistas Thymeleaf: ventas, reabastecimiento, compras, catálogo y administración en `web`; inicio de sesión en `presentation`. Las dos son la capa de presentación. |
 
 Las dependencias van en una sola dirección: `presentación (web, presentation) → application → domain ← infrastructure`. La prueba de ArchUnit lo verifica en cada build.
