@@ -1,6 +1,6 @@
 # Arquitectura de InventIQ
 
-> **Estado:** Incremento 1 (versión 0.2). Este documento describe la arquitectura **tal como está construida** en `main`.
+> **Estado:** Sprint 2 (Entrega 3), en curso. Este documento describe la arquitectura **tal como está construida** en `main`. La versión entregada en el Incremento 1 es la etiqueta `v0.2`.
 > La arquitectura planeada está en la Entrega 1; aquí se muestra cómo se llevó al código y qué falta.
 > Las partes todavía en desarrollo están marcadas como _pendiente_.
 
@@ -14,9 +14,10 @@ Contenido:
 6. [Persistencia](#6-persistencia)
 7. [Seguridad](#7-seguridad)
 8. [Recorrido de una venta](#8-recorrido-de-una-venta)
-9. [Decisiones de arquitectura](#9-decisiones-de-arquitectura)
-10. [Cómo se verifica la arquitectura](#10-cómo-se-verifica-la-arquitectura)
-11. [Pendientes](#11-pendientes)
+9. [Tareas programadas y notificaciones](#9-tareas-programadas-y-notificaciones)
+10. [Decisiones de arquitectura](#10-decisiones-de-arquitectura)
+11. [Cómo se verifica la arquitectura](#11-cómo-se-verifica-la-arquitectura)
+12. [Pendientes](#12-pendientes)
 
 ---
 
@@ -34,13 +35,14 @@ flowchart LR
         Sec --> Capas["Presentación → Aplicación → Dominio<br/>Infraestructura"]
     end
     App -- "JPA + Flyway" --> DB[("data/inventiqdb.mv.db<br/>H2 en archivo")]
-    App -. "pendiente" .-> Twilio["Twilio<br/>WhatsApp del administrador"]
+    App -- "HTTPS, opcional" --> Twilio["Twilio<br/>WhatsApp de proveedores y administrador"]
 ```
 
 - **Un proceso, un archivo de base de datos.** No hay que instalar un servidor de base de datos ni un servidor web.
 - **La base se crea al lado del JAR**, en la carpeta `data`. Flyway crea las tablas en el primer arranque.
 - **El lector de código de barras no necesita controlador**: escribe el código como si fuera un teclado en el campo de la pantalla de ventas.
-- **WhatsApp todavía no se envía**: los mensajes se escriben en el log (ver [sección 5](#5-puertos-y-adaptadores)).
+- **WhatsApp es opcional**: por defecto los mensajes se escriben en el log. Con las variables de entorno de Twilio se envían de verdad (ver [sección 5](#5-puertos-y-adaptadores)).
+- **El sistema también trabaja solo**: todos los días a las 06:00 revisa los vencimientos y le envía un resumen al administrador (ver [sección 9](#9-tareas-programadas-y-notificaciones)).
 
 ---
 
@@ -72,7 +74,7 @@ Las flechas indican "depende de". Lo importante es lo que **no** aparece:
 
 La infraestructura usa la aplicación en un único punto: `InventiqAuthenticationProvider` llama a `AuthenticationService` para verificar el login (ver [sección 7](#7-seguridad)).
 
-**Sobre `web` y `presentation`:** los acuerdos del equipo nombran la capa `presentation`. Las pantallas de ventas (Parte B), reabastecimiento (Parte C) y administración (Parte D) se hicieron en `web`, y el inicio de sesión en `presentation`. Las dos cuentan como capa de presentación y las reglas de arquitectura las tratan igual. Unificar el nombre está en [pendientes](#11-pendientes).
+**Sobre `web` y `presentation`:** los acuerdos del equipo nombran la capa `presentation`. Las pantallas de ventas y vencimientos (Parte B), reabastecimiento (Parte C) y administración (Parte D) se hicieron en `web`, y el inicio de sesión en `presentation`. Las dos cuentan como capa de presentación y las reglas de arquitectura las tratan igual. Unificar el nombre está en [pendientes](#12-pendientes).
 
 ---
 
@@ -83,9 +85,9 @@ La infraestructura usa la aplicación en un único punto: `InventiqAuthenticatio
 | MOD-01 | Seguridad y acceso | `application.security`, `infrastructure.security`, `presentation.security` | Construido |
 | MOD-02 | POS e inventario | `application.pos`, `domain.rules` (FIFO), `web.pos` | Construido |
 | MOD-03 | Motor de reabastecimiento | `application.replenishment`, `domain.rules` (velocidad, ROP, MOQ, presupuesto), `web.replenishment` | Construido |
-| MOD-04 | Vencimientos y precios | `application.pricing` | Contrato definido (`DiscountService`); implementación _pendiente_ |
+| MOD-04 | Vencimientos y precios | `application.pricing`, `domain.rules` (riesgo y escala de descuentos), `web.pricing`, `infrastructure.scheduling` | Construido (Sprint 2) |
 | MOD-05 | Compras y administración | `application.purchasing`, `application.catalog`, `application.admin`, `web.purchasing`, `web.catalog`, `web.admin` | Construido |
-| MOD-06 | Infraestructura y despliegue | `infrastructure.persistence`, `infrastructure.messaging`, `infrastructure.config`, `db/migration` | Construido; adaptador de Twilio _pendiente_ |
+| MOD-06 | Infraestructura y despliegue | `infrastructure.persistence`, `infrastructure.messaging`, `infrastructure.scheduling`, `infrastructure.config`, `db/migration` | Construido, con el adaptador de Twilio y las tareas programadas |
 
 Cada módulo atraviesa las capas: por ejemplo, MOD-02 tiene su pantalla en presentación, su servicio en aplicación y la regla FIFO en el dominio.
 
@@ -96,15 +98,19 @@ Cada módulo atraviesa las capas: por ejemplo, MOD-02 tiene su pantalla en prese
 | `AuthenticationService` | `AuthenticationServiceImpl` | MOD-01 |
 | `SalesService` | `SalesServiceImpl` | MOD-02 |
 | `ReplenishmentService` | `ReplenishmentServiceImpl` | MOD-03 |
-| `DiscountService` | _pendiente_ | MOD-04 |
+| `DiscountService` | `DiscountServiceImpl` | MOD-04 |
+| `ExpiryOverviewService` | `ExpiryOverviewServiceImpl` | MOD-04 |
 | `PurchasingService` | `PurchasingServiceImpl` | MOD-05 |
 | `CatalogService` | `CatalogServiceImpl` | MOD-05 |
 | `AlertInboxService` | `AlertInboxServiceImpl` | MOD-05 |
+| — | `AdminSummaryService` (clase, sin interfaz) | Transversal: resumen diario por WhatsApp |
 
 Los controladores solo conocen la interfaz del servicio. Así, cada parte del equipo pudo programar su pantalla contra un contrato acordado antes de que existiera la implementación.
 
 - **`PurchasingService`**: configuración del negocio, ajustes manuales de stock con motivo, edición y aprobación de pedidos, mensaje al proveedor, envío, recepción (que crea los lotes) y cierre de pedidos recibidos en parte. Las acciones del administrador reciben su id para la auditoría.
 - **`CatalogService`** y **`AlertInboxService`** no estaban en el contrato inicial; los agregó la Parte D para el catálogo de productos y proveedores, y para la bandeja de alertas del administrador.
+- **`DiscountService`** recalcula a diario el descuento de los lotes que vencen pronto y atiende la decisión manual del administrador. **`ExpiryOverviewService`** arma la vista de lotes por vencer para la pantalla. Los dos son de la Parte B, en el Sprint 2.
+- **`AdminSummaryService`** arma y envía el resumen diario al administrador (ver [sección 9](#9-tareas-programadas-y-notificaciones)).
 
 ### Pantallas
 
@@ -117,6 +123,7 @@ Los controladores solo conocen la interfaz del servicio. Así, cada parte del eq
 | Pedidos | `/orders/**` | MOD-05 | Administrador |
 | Recepción de pedidos | `/receiving/**` | MOD-05 | Administrador |
 | Inventario por lotes | `/stock/**` | MOD-05 | Administrador |
+| Vencimientos y descuentos | `/discounts/**` | MOD-04 | Administrador |
 | Productos | `/products/**` | MOD-05 | Administrador |
 | Proveedores | `/suppliers/**` | MOD-05 | Administrador |
 | Configuración | `/settings` | MOD-05 | Administrador |
@@ -152,6 +159,7 @@ classDiagram
         quantityRemaining
         expirationDate
         discountPercent
+        manualDiscount
         version
         +consume()
         +restore()
@@ -222,7 +230,7 @@ Dos grupos de objetos se guardan y se modifican siempre juntos, a través de su 
 Otros detalles del modelo:
 
 - **`Product`** puede no tener proveedor (`supplierId` vacío); el sistema lo señala con una alerta. Guarda su punto de reorden y su stock de seguridad.
-- **`Batch`** (lote) guarda cuántas unidades llegaron y cuántas quedan, la fecha de vencimiento (vacía si el producto no es perecedero), el descuento vigente del lote y, si llegó con un pedido, de cuál.
+- **`Batch`** (lote) guarda cuántas unidades llegaron y cuántas quedan, la fecha de vencimiento (vacía si el producto no es perecedero), el descuento vigente del lote y, si llegó con un pedido, de cuál. Desde el Sprint 2 guarda además si el descuento lo decidió el administrador (`manualDiscount`): en ese caso la revisión diaria no lo cambia.
 
 Los cambios de estado de un pedido los controla la propia entidad:
 
@@ -261,6 +269,20 @@ Un pedido que llegó incompleto y al que no le va a llegar el resto se cierra co
 | Punto de reorden | `ReorderPointCalculator` | El nivel de stock que dispara una sugerencia de compra |
 | Pedido mínimo | `MoqCompletion` (`MoqCandidate` → `MoqCompletionResult`, `MoqSuggestion`) | Qué productos agregar para alcanzar el mínimo del proveedor |
 | Presupuesto | `BudgetPrioritizer` (`BudgetCandidate` → `BudgetAllocation`) | Qué pedidos caben en el presupuesto semanal y cuáles se aplazan |
+| Unidades en riesgo | `ExpiryRiskCalculator` → `ExpiryRisk` | Cuántas unidades de cada lote se van a vencer al ritmo de ventas actual. Reparte las ventas esperadas en orden FIFO, para no contarlas dos veces entre lotes |
+| Escala de descuentos | `ExpiryDiscountScale` | El porcentaje según los días que quedan y la parte del lote en riesgo (tabla abajo) |
+| Descuento por vencimiento | `ExpiryDiscountCalculator` → `ExpiryDiscount` | Combina las dos anteriores. Sin historial de ventas no devuelve nada: decide el administrador |
+
+La escala la propuso la Parte B y la aprobó el equipo (decisión pendiente 5 de los acuerdos). Cambiarla es cambiar solo la tabla de `ExpiryDiscountScale`:
+
+| Días que quedan | Riesgo hasta 1/3 del lote | Riesgo hasta 2/3 | Riesgo mayor |
+| --- | --- | --- | --- |
+| 0 a 3 | 15 % | 20 % | 22 % |
+| 4 a 7 | 10 % | 15 % | 20 % |
+| 8 a 15 | 5 % | 10 % | 15 % |
+| 16 o más | 5 % | 5 % | 10 % |
+
+Sin unidades en riesgo no hay descuento. El detalle del módulo está en [`parte-b-vencimientos.md`](parte-b-vencimientos.md).
 
 Estas clases reciben datos y devuelven resultados, sin guardar nada ni consultar la base. Los servicios de aplicación les pasan los datos y guardan los resultados.
 
@@ -279,11 +301,13 @@ Un **puerto** es una interfaz que el dominio declara en `domain.port`, y un **ad
 | --- | --- | --- |
 | `UserRepository`, `SupplierRepository`, `ProductRepository`, `BatchRepository`, `SaleRepository`, `PurchaseOrderRepository`, `SettingsRepository`, `AuditLogRepository`, `AlertRepository` | `<Nombre>RepositoryAdapter` | `infrastructure.persistence.adapter` |
 | `MessageNotifier` | `LoggingMessageNotifier` (con `inventiq.notifier=log`, el valor por defecto) | `infrastructure.messaging` |
-| `MessageNotifier` | Adaptador de Twilio (con `inventiq.notifier=twilio`) | _pendiente_ |
+| `MessageNotifier` | `TwilioMessageNotifier` (con `inventiq.notifier=twilio`) | `infrastructure.messaging` |
 | `AuditRecorder` | `DatabaseAuditRecorder` | `application.purchasing` |
 | `AlertService` | `DatabaseAlertService` | `application.purchasing` |
 
-- **`MessageNotifier`** devuelve un `NotificationResult` y nunca lanza excepciones: si un envío falla, el sistema sigue funcionando y queda registrado. `LoggingMessageNotifier` escribe el mensaje en el log con la etiqueta `[WhatsApp simulado]` y oculta parte del número. Cuando exista el adaptador de Twilio, se activará cambiando una propiedad, sin tocar el código que envía mensajes.
+- **`MessageNotifier`** devuelve un `NotificationResult` y nunca lanza excepciones: si un envío falla, el sistema sigue funcionando y quien llamó crea la alerta `NOTIFICATION_FAILED`. `LoggingMessageNotifier`, el predeterminado, escribe el mensaje en el log con la etiqueta `[WhatsApp simulado]` y oculta parte del número.
+- **`TwilioMessageNotifier`** llama directamente a la API REST de Twilio con el `RestClient` de Spring, sin la librería de Twilio. Las credenciales se leen de variables de entorno y nunca aparecen en el log ni en los errores; si faltan, la aplicación arranca igual y cada envío falla con un mensaje claro. Tiene un tiempo límite de 10 segundos.
+- **Modo de prueba de Twilio:** la cuenta gratuita no permite enviar texto propio, solo las plantillas de Twilio. Con la variable `TWILIO_CONTENT_SID` el adaptador envía esa plantilla y deja el texto real en el log. Con una cuenta paga se quita la variable y se envía el texto, sin cambiar el código.
 - **`AuditRecorder` y `AlertService`** se implementan en la capa de aplicación porque no usan ninguna tecnología: solo combinan repositorios del dominio.
 - **Para las pruebas** hay versiones en memoria de cada repositorio (`src/test/java/com/inventiq/fakes`, por ejemplo `InMemoryProductRepository`). Los servicios se prueban con ellas, sin base de datos.
 
@@ -315,10 +339,11 @@ Los agregados se guardan completos: al guardar un `PurchaseOrder` se guardan sus
 - **Flyway** crea y actualiza el esquema con los scripts de `src/main/resources/db/migration`:
   - `V1__esquema_inicial.sql`: las tablas `users`, `suppliers`, `products`, `batches`, `sales`, `sale_items`, `purchase_orders`, `purchase_order_lines`, `settings`, `audit_logs` y `alerts`.
   - `V2__configuracion_inicial.sql`: la fila única de `settings` con valores iniciales.
+  - `V3__descuento_manual.sql` (Sprint 2): la columna `batches.manual_discount`, para que la revisión diaria no pise un descuento decidido por el administrador.
 - **Una migración fusionada no se edita nunca.** Cualquier cambio de esquema es una migración nueva (`V3`, `V4`, ...).
 - **Hibernate solo valida** (`spring.jpa.hibernate.ddl-auto=validate`): comprueba al arrancar que las entidades coinciden con las tablas, pero nunca las modifica. Un desajuste se detecta al arrancar y no en producción.
 - **Los enums se guardan como texto** (`VARCHAR`), no como números, para que agregar un valor nuevo no altere los datos existentes.
-- **`Product` y `Batch` tienen columna `version`** (bloqueo optimista): si dos ventas modifican el mismo lote al mismo tiempo, la segunda falla en vez de descontar mal el inventario.
+- **`Product` y `Batch` tienen columna `version`** (bloqueo optimista): si dos ventas modifican el mismo lote al mismo tiempo, la segunda falla en vez de descontar mal el inventario. Desde el Sprint 2 esa segunda operación se repite sola (ver [sección 8](#8-recorrido-de-una-venta)).
 
 ### Perfiles
 
@@ -353,7 +378,7 @@ El script demo es "repetible" (`R__`): Flyway lo vuelve a aplicar cada vez que c
 | `/login` | Sí | Sí | Sí |
 | `/` | Al login | Redirige a `/pos` | Redirige a `/admin` |
 | `/pos/**` | Al login | Sí | Sí |
-| Cualquier otra (`/admin`, `/replenishment`, `/orders`, `/receiving`, `/stock`, `/products`, `/suppliers`, `/settings`, `/h2-console`, pantallas futuras) | Al login | No (403) | Sí |
+| Cualquier otra (`/admin`, `/replenishment`, `/orders`, `/receiving`, `/stock`, `/discounts`, `/products`, `/suppliers`, `/settings`, `/h2-console`, pantallas futuras) | Al login | No (403) | Sí |
 
 La última fila es **cerrada por defecto**: una pantalla nueva queda solo para el administrador sin que nadie tenga que acordarse de protegerla. Para abrirla al cajero hay que agregarla explícitamente en `SecurityConfig`.
 
@@ -389,6 +414,7 @@ sequenceDiagram
 - **Usuarios iniciales**: `InitialUsers` crea `admin` y `cajero` al arrancar, solo si no existen, y nunca modifica uno existente. Las contraseñas vienen de `application.properties` y en una instalación real se definen con las variables de entorno `INVENTIQ_INITIALUSERS_ADMINPASSWORD` e `INVENTIQ_INITIALUSERS_CASHIERPASSWORD`.
 - **CSRF**: todo formulario que envía datos (`POST`) lleva un token que Thymeleaf agrega solo cuando se usa `th:action`. Sin el token, la petición se rechaza. Esto impide que otra página web haga acciones a nombre del usuario.
 - **Consola de H2**: solo para el administrador, y se puede desactivar con `--spring.h2.console.enabled=false`.
+- **Páginas de error propias** (`templates/error/403.html`, `404.html` y `5xx.html`): en español, con el menú y un enlace al inicio. La de 5xx no muestra detalles técnicos. Spring Boot las usa por convención, sin controladores.
 
 ---
 
@@ -428,6 +454,8 @@ sequenceDiagram
 - **La regla decide**: `FifoAllocator` no sabe de bases de datos ni de pantallas. Si no alcanza el stock, lanza `InsufficientStockException`.
 - **Una línea por lote**: si las unidades salen de dos lotes, la venta tiene dos líneas, cada una con el precio y el descuento de su lote.
 - **Todo o nada**: cada operación del servicio es una transacción (`@Transactional`). Si algo falla a mitad de un escaneo, no queda ningún lote descontado ni ninguna línea guardada.
+- **Ventas simultáneas** (riesgo 2 del Entregable 1): si dos cajeros venden del mismo lote a la vez, el `@Version` hace fallar la segunda transacción. La anotación `@RetryOnConflict` (Sprint 2) la repite completa, en una transacción nueva, hasta 4 veces: vuelve a leer los lotes y a decidir con FIFO. Los errores de negocio (código inexistente, stock insuficiente) no se repiten.
+- **El precio cobrado incluye el descuento del lote**, y la pantalla de ventas lo muestra: precio de lista, porcentaje y precio final.
 - **Cada acción termina en una redirección** a `/pos`, así recargar la página nunca repite un escaneo.
 - **Terminar** (`/pos/finish`) cierra la venta; no se puede terminar una venta sin productos. **Cancelar** (`/pos/cancel`) devuelve las unidades a los mismos lotes de donde salieron y borra la venta.
 
@@ -435,7 +463,37 @@ El detalle de la Parte B está en [`parte-b-ventas.md`](parte-b-ventas.md).
 
 ---
 
-## 9. Decisiones de arquitectura
+## 9. Tareas programadas y notificaciones
+
+El Entregable 1 define a InventIQ como un motor que decide de forma autónoma y avisa al administrador sin que tenga que revisar la aplicación. Esa parte vive en `infrastructure.scheduling` y en `AdminSummaryService`.
+
+```mermaid
+sequenceDiagram
+    participant J as ExpiryReviewJob<br/>(06:00, Bogotá)
+    participant D as DiscountServiceImpl
+    participant S as AdminSummaryService
+    participant N as MessageNotifier
+    J->>D: runDailyExpiryReview(hoy)
+    D-->>J: lotes cuyo descuento cambió
+    J->>S: sendExpiryReviewSummary(hoy, cambios)
+    alt hay cambios o alertas pendientes
+        S->>N: send(WhatsApp del administrador, resumen)
+        opt el envío falla
+            S->>S: alerta NOTIFICATION_FAILED
+        end
+    end
+```
+
+- **Las tareas no tienen lógica propia** (acuerdos §7): llaman al mismo servicio que usa el botón "Revisar ahora" de la pantalla de vencimientos.
+- **Se apagan con una propiedad** (`inventiq.scheduling.enabled=false`), y están apagadas en las pruebas. El horario se cambia con `inventiq.scheduling.expiry-review-cron`.
+- **Usan la fecha de Bogotá**, no la del servidor, a través del `Clock` de `ClockConfig`.
+- **Un fallo no tumba la aplicación**: queda en el log y la tarea vuelve a correr al día siguiente.
+- **El resumen al administrador** cuenta los descuentos que cambiaron y las alertas pendientes. Si no hay nada que contar, no envía nada. Si el envío falla, crea una alerta, que no se repite mientras siga abierta.
+- **Pendiente:** el análisis de reabastecimiento programado y su parte del resumen (borradores creados y pedidos aplazados) se agregan cuando exista `runReplenishmentAnalysis()` (tarea C13).
+
+---
+
+## 10. Decisiones de arquitectura
 
 | # | Decisión | Por qué | Costo aceptado |
 | --- | --- | --- | --- |
@@ -448,10 +506,14 @@ El detalle de la Parte B está en [`parte-b-ventas.md`](parte-b-ventas.md).
 | D7 | Usuarios iniciales al arrancar, no en una migración | La contraseña no queda escrita en el esquema y se cambia por entorno | Si la base ya existe, cambiar la variable no cambia la contraseña |
 | D8 | La fecha se recibe como parámetro (`Clock`) | Las reglas que dependen del tiempo se prueban con fechas fijas | Hay que pasar la fecha en cada llamada |
 | D9 | Un JAR ejecutable con nombre fijo | Instalación de un solo archivo; el CI y la documentación no cambian con cada versión | La versión se consulta dentro del JAR, no en su nombre |
+| D10 | Twilio por su API REST, sin la librería, con modo de plantilla | Es una sola llamada; se prueba sin red; la cuenta gratuita funciona y la paga no exige cambios de código | En la demo llega una plantilla fija, no el texto del pedido |
+| D11 | Tareas programadas apagables y sin lógica propia | Las pruebas no dependen de la hora; lo programado y lo manual hacen exactamente lo mismo | El administrador no ve en pantalla cuándo corrió la última tarea |
+| D12 | Reintento automático ante choques de concurrencia | El cajero no ve errores por una venta simultánea, y el stock nunca queda negativo | Una venta puede tardar unos milisegundos más cuando hay choque |
+| D13 | Escala de descuentos en una tabla y riesgo calculado en orden FIFO | La política del negocio se cambia en un solo lugar; el riesgo no se subestima con varios lotes | Una tabla fija no se adapta sola a cada producto |
 
 ---
 
-## 10. Cómo se verifica la arquitectura
+## 11. Cómo se verifica la arquitectura
 
 Todas estas comprobaciones corren con `./mvnw verify` y en el CI, en cada pull request y en cada cambio a `main`. Si alguna falla, el pull request no se puede fusionar.
 
@@ -465,17 +527,26 @@ Todas estas comprobaciones corren con `./mvnw verify` y en el CI, en cada pull r
 | Servicios de aplicación | Pruebas con los repositorios en memoria (`fakes`) |
 | Mapeo a la base de datos | Pruebas de persistencia con H2 en memoria (`infrastructure.persistence`) |
 | Reglas de acceso, login y CSRF | `AccessRulesTest` (todas las pantallas, para los dos roles), `LoginFlowTest`, `PosControllerCashierTest` |
+| Historias de usuario de punta a punta | `Us03BarcodeSaleAcceptanceTest`, `Us04DynamicDiscountAcceptanceTest` (pantalla → servicio → base de datos) |
+| Ventas simultáneas | `RetryOnConflictTest` |
+| Descuentos por vencimiento | `ExpiryRiskCalculatorTest`, `ExpiryDiscountScaleTest`, `ExpiryDiscountCalculatorTest`, `DailyExpiryReviewTest`, `ManualDiscountTest` |
+| Twilio y resumen al administrador | `TwilioMessageNotifierTest` (Twilio simulado, sin red), `TwilioNotifierWiringTest`, `AdminSummaryServiceTest`, `ExpiryReviewJobTest` |
+| Páginas de error | `ErrorPagesTest` |
 | Pantallas | Una prueba con MockMvc por pantalla (`*ScreenTest`, `ReplenishmentControllerTest`, `AdminHomeControllerTest`, `LayoutTest`) |
+| Ninguna prueba envía mensajes reales | El `pom.xml` fija `inventiq.notifier=log` para todas las pruebas, aunque la terminal tenga cargadas las variables de Twilio |
 | Datos de la demo | `DemoDataTest`, `DemoUsersScriptTest` |
 
 El CI (GitHub Actions, check **Build y pruebas**) además guarda el reporte de cobertura (`reporte-jacoco`) y el ejecutable (`inventiq-jar`). La rama `main` está protegida: los cambios entran solo por pull request aprobado y con el CI en verde.
 
 ---
 
-## 11. Pendientes
+## 12. Pendientes
 
-- **MOD-04, descuentos por vencimiento:** implementación de `DiscountService`.
-- **Adaptador de Twilio** para `MessageNotifier`, activado con `inventiq.notifier=twilio`.
+- **Análisis de reabastecimiento programado** y su parte del resumen al administrador (C13, A14 y A16).
+- **Presupuesto en el flujo (FR-06):** priorizar al generar los borradores y mostrar qué se aplaza (C10), y la opción de continuar o aplazar en el pedido (D10).
+- **Pedido mínimo (FR-05):** ver y aceptar las sugerencias al abrir un borrador (C11).
+- **Auditoría (FR-11):** pantalla para consultarla (D9).
+- **Cancelar pedidos** desde la pantalla (D11).
+- **NFR-01 y NFR-02:** medir el análisis con 1.000 productos (C12) y los clics para aprobar un pedido (D13).
 - **Nombre de la capa de presentación:** unificar `web` y `presentation` en un solo paquete, según los acuerdos del equipo.
 - **Gestión de usuarios:** hoy solo existen los dos usuarios iniciales; no hay pantalla para crear usuarios ni para cambiar contraseñas.
-- **Página de error 403 propia:** hoy se muestra la página de error genérica de Spring.
