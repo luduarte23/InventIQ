@@ -205,6 +205,7 @@ Las contraseñas solo se toman al crear los usuarios en una base nueva; después
 ### WhatsApp con Twilio
 
 InventIQ envía los pedidos a los proveedores por WhatsApp con la API de Twilio. Se activa con variables de entorno; las credenciales **nunca** se escriben en el código ni en `application.properties`.
+Además, todos los días después de la revisión de vencimientos (06:00, hora de Bogotá) se envía un resumen al WhatsApp del administrador configurado en `/settings`: descuentos que cambiaron y alertas pendientes. Si no hay nada que contar, no se envía.
 
 | Variable | Qué es |
 | --- | --- |
