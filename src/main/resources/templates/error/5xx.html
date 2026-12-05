@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Error')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: barra}"></header>
+
+<main class="contenido">
+    <h1>Algo salió mal</h1>
+    <div class="mensaje error">
+        Ocurrió un error inesperado y la acción no se completó. Intenta de nuevo;
+        si vuelve a pasar, avisa al administrador.
+    </div>
+    <div class="acciones">
+        <a th:href="@{/}">Volver al inicio</a>
+    </div>
+</main>
+</body>
+</html>

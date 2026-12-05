@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sin permiso')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: barra}"></header>
+
+<main class="contenido">
+    <h1>No tienes permiso para abrir esta página</h1>
+    <div class="mensaje error">
+        Esta pantalla es solo para el administrador. Si necesitas usarla, pídele acceso.
+    </div>
+    <div class="acciones">
+        <a th:href="@{/}">Volver al inicio</a>
+    </div>
+</main>
+</body>
+</html>
