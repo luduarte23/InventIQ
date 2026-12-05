@@ -6,6 +6,7 @@ import com.inventiq.application.replenishment.BudgetResult;
 import com.inventiq.application.replenishment.OrderLineSuggestion;
 import com.inventiq.application.replenishment.ReorderStatus;
 import com.inventiq.application.replenishment.ReplenishmentService;
+import com.inventiq.application.replenishment.ReplenishmentSummary;
 import com.inventiq.domain.model.OrderStatus;
 import com.inventiq.domain.model.PurchaseOrder;
 import com.inventiq.domain.model.PurchaseOrderLine;
@@ -61,5 +62,9 @@ class ReplenishmentControllerTest {
             return List.of(new OrderLineSuggestion(2L, 21, new BigDecimal("50000"), "rota rápido"));
         }
         public BudgetResult prioritizeUnderBudget(List<Long> ids, BigDecimal budget) { return null; }
+        public ReplenishmentSummary runReplenishmentAnalysis() {
+            return new ReplenishmentSummary(2, generateDraftOrders(),
+                    new BudgetResult(List.of(), List.of(7L), BigDecimal.ZERO));
+        }
     }
 }

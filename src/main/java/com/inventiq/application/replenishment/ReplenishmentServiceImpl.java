@@ -218,6 +218,21 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
                 allocation.totalFunded());
     }
 
+    /**
+     * Los tres pasos en una sola transacción. Todos los borradores abiertos compiten por el
+     * presupuesto, no solo los de hoy: si no caben, los menos rentables quedan aplazados.
+     */
+    @Override
+    @Transactional
+    public ReplenishmentSummary runReplenishmentAnalysis() {
+        int updated = recalculateReorderPoints().size();
+        List<PurchaseOrder> drafts = generateDraftOrders();
+        List<Long> openDrafts = orders.findByStatus(OrderStatus.DRAFT).stream()
+                .map(PurchaseOrder::getId).toList();
+        BudgetResult budget = prioritizeUnderBudget(openDrafts, settings.get().getWeeklyBudget());
+        return new ReplenishmentSummary(updated, drafts, budget);
+    }
+
     /** Stock, velocidad, ROP y cantidad sugerida de cada producto; primero los que hay que pedir. */
     @Override
     @Transactional(readOnly = true)

@@ -199,6 +199,37 @@ class ReplenishmentServiceImplTest {
         assertEquals(0, rows.get(1).suggestedQuantity());
     }
 
+    @Test
+    void theAnalysisRecalculatesGeneratesAndDefersWhatDoesNotFitTheBudget() {
+        // Dos productos que venden 2 por día, uno por proveedor, con ROP aún sin calcular (0):
+        // el análisis los deja en 10 y 8 y arma borradores de 43.700 y 39.100.
+        products.save(productWithStock(1L, 1L, 0, 5));
+        products.save(productWithStock(2L, 2L, 0, 5));
+        sell(1L, 2, 1, 30);
+        sell(2L, 2, 1, 30);
+        // Con 50.000 de presupuesto solo cabe uno.
+        settings.save(Settings.withDefaults(new BigDecimal("50000"), "+573001234567"));
+
+        ReplenishmentSummary summary = service.runReplenishmentAnalysis();
+
+        assertEquals(2, summary.updatedReorderPoints());
+        assertEquals(2, summary.drafts().size());
+        assertEquals(1, summary.budget().fundedOrderIds().size());
+        Long deferred = summary.budget().deferredOrderIds().get(0);
+        assertTrue(orders.findById(deferred).get().isDeferredByBudget());
+    }
+
+    @Test
+    void ifEverythingFitsNothingIsDeferred() {
+        products.save(productWithStock(1L, 1L, 10, 5));
+        sell(1L, 2, 1, 30);
+
+        ReplenishmentSummary summary = service.runReplenishmentAnalysis();
+
+        assertTrue(summary.budget().deferredOrderIds().isEmpty());
+        assertTrue(summary.describe().contains("entran 1 pedidos"));
+    }
+
     private PurchaseOrder draft(Long supplierId, Long productId, int quantity, String unitCost) {
         return orders.save(new PurchaseOrder(null, supplierId, OrderStatus.DRAFT, false, false, NOW,
                 null, null, null, List.of(new PurchaseOrderLine(null, null, productId, quantity, 0,

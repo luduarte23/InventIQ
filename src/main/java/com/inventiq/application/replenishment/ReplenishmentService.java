@@ -23,6 +23,12 @@ public interface ReplenishmentService {
     /** FR-06 */
     BudgetResult prioritizeUnderBudget(List<Long> draftOrderIds, BigDecimal availableBudget);
 
+    /**
+     * Análisis completo: recalcula los ROP, genera los borradores y reparte el presupuesto
+     * semanal entre los borradores abiertos. La pantalla y la tarea programada llaman a este.
+     */
+    ReplenishmentSummary runReplenishmentAnalysis();
+
     /** Estado de reabastecimiento de cada producto activo, para la pantalla del motor. */
     List<ReorderStatus> reorderOverview();
 }
