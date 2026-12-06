@@ -1,5 +1,6 @@
 package com.inventiq.web.purchasing;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -16,6 +17,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.inventiq.application.catalog.CatalogService;
 import com.inventiq.application.purchasing.OrderLineEdit;
 import com.inventiq.application.purchasing.PurchasingService;
+import com.inventiq.application.replenishment.OrderLineSuggestion;
+import com.inventiq.application.replenishment.ReplenishmentService;
 import com.inventiq.application.security.AuthenticatedUser;
 import com.inventiq.domain.model.OrderStatus;
 import com.inventiq.domain.model.Product;
@@ -31,10 +34,13 @@ public class OrdersController {
 
     private final PurchasingService purchasing;
     private final CatalogService catalog;
+    private final ReplenishmentService replenishment;
 
-    public OrdersController(PurchasingService purchasing, CatalogService catalog) {
+    public OrdersController(PurchasingService purchasing, CatalogService catalog,
+                            ReplenishmentService replenishment) {
         this.purchasing = purchasing;
         this.catalog = catalog;
+        this.replenishment = replenishment;
     }
 
     @GetMapping("/orders")
@@ -55,6 +61,13 @@ public class OrdersController {
                 .collect(Collectors.toMap(Supplier::getId, Supplier::getName)));
         if (order.getSupplierId() != null && order.getStatus() != OrderStatus.DRAFT) {
             model.addAttribute("message", purchasing.buildSupplierMessage(orderId));
+        }
+        // Borrador con proveedor: sugerencias para llegar a su pedido mínimo y el total si se aceptan.
+        if (order.getSupplierId() != null && order.getStatus() == OrderStatus.DRAFT) {
+            List<OrderLineSuggestion> suggestions = replenishment.suggestMoqCompletion(orderId);
+            model.addAttribute("suggestions", suggestions);
+            model.addAttribute("suggestedTotal", suggestions.stream().map(OrderLineSuggestion::lineCost)
+                    .reduce(order.getTotalCost(), BigDecimal::add));
         }
         return "orders/detail";
     }
