@@ -11,7 +11,7 @@ import java.util.Map;
  * Un borrador listo para mostrar: proveedor, líneas en texto, total, sugerencias de pedido
  * mínimo y si quedó aplazado porque no cabe en el presupuesto.
  */
-public record DraftView(String supplier, List<String> lines, BigDecimal total,
+public record DraftView(Long orderId, String supplier, List<String> lines, BigDecimal total,
                         List<String> moqSuggestions, boolean deferred) {
 
     /** Arma la vista con los nombres que trae el resumen de productos (por id). */
@@ -23,6 +23,6 @@ public record DraftView(String supplier, List<String> lines, BigDecimal total,
                 .map(l -> l.getQuantityOrdered() + " x " + rows.get(l.getProductId()).name()).toList();
         List<String> suggestions = moq.stream().map(s -> s.suggestedQuantity() + " x "
                 + rows.get(s.productId()).name() + " por $ " + s.lineCost()).toList();
-        return new DraftView(supplier, lines, order.getTotalCost(), suggestions, deferred);
+        return new DraftView(order.getId(), supplier, lines, order.getTotalCost(), suggestions, deferred);
     }
 }

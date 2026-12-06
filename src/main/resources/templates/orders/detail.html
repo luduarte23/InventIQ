@@ -45,22 +45,33 @@
 
     <!-- Sugerencias para llegar al pedido mínimo del proveedor. "Agregar" usa el mismo
          formulario de líneas, con la línea marcada como sugerida. -->
-    <div th:if="${suggestions != null and !suggestions.isEmpty()}">
+    <th:block th:if="${suggestions != null and !suggestions.isEmpty()}">
         <h2>Para llegar al pedido mínimo</h2>
-        <p th:text="${'Si se agregan todas, el pedido queda en $ ' + suggestedTotal}"></p>
-        <ul>
-            <li th:each="s : ${suggestions}">
-                <span th:text="${s.suggestedQuantity() + ' x ' + productNames[s.productId()]
-                        + ' por $ ' + s.lineCost() + '. ' + s.reason()}"></span>
-                <form method="post" th:action="@{/orders/{id}/lines(id=${order.id})}" style="display: inline;">
-                    <input type="hidden" name="productId" th:value="${s.productId()}">
-                    <input type="hidden" name="quantity" th:value="${s.suggestedQuantity()}">
-                    <input type="hidden" name="addedByMoq" value="true">
-                    <button type="submit" class="secundario">Agregar</button>
-                </form>
-            </li>
-        </ul>
-    </div>
+        <p class="mensaje aviso" th:text="${'Este pedido no llega al mínimo del proveedor. Si se agregan todas las sugerencias, queda en $ ' + suggestedTotal + '.'}"></p>
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                <tr><th>Producto</th><th>Cantidad</th><th>Costo</th><th>Por qué</th><th></th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="s : ${suggestions}">
+                    <td th:text="${productNames[s.productId()]}">Galletas Tosh</td>
+                    <td th:text="${s.suggestedQuantity()}">18</td>
+                    <td th:text="${'$ ' + s.lineCost()}">$ 18000.00</td>
+                    <td th:text="${s.reason()}">Se vende 2.5 por día</td>
+                    <td>
+                        <form method="post" th:action="@{/orders/{id}/lines(id=${order.id})}">
+                            <input type="hidden" name="productId" th:value="${s.productId()}">
+                            <input type="hidden" name="quantity" th:value="${s.suggestedQuantity()}">
+                            <input type="hidden" name="addedByMoq" value="true">
+                            <button type="submit" class="secundario">Agregar</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
 
     <form method="post" th:action="@{/orders/{id}/approve(id=${order.id})}" th:if="${order.status.name() == 'DRAFT'}">
         <input type="hidden" name="back" th:value="${'/orders/' + order.id}">

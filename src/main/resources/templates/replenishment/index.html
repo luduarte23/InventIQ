@@ -6,37 +6,65 @@
 
 <main class="contenido">
     <h1>Reabastecimiento</h1>
-    <p class="mensaje aviso" th:if="${message}" th:text="${message}"></p>
-    <p th:text="${toOrder + ' de ' + rows.size() + ' productos están en su punto de reorden o por debajo.'}"></p>
+    <p>El sistema calcula para cada producto cuántas unidades se venden por día, en qué nivel de stock hay
+        que volver a pedir y cuánto pedir. "Generar borradores" arma un pedido por proveedor, sugiere qué
+        agregar para llegar a su pedido mínimo y reparte el presupuesto semanal.</p>
+
+    <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
+    <p class="mensaje error" th:if="${toOrder > 0}"
+       th:text="${toOrder + ' de ' + rows.size() + ' productos están en su punto de reorden o por debajo.'}"></p>
+
     <form method="post" th:action="@{/replenishment/drafts}">
         <button type="submit">Generar borradores</button>
     </form>
 
-    <!-- Borradores que se acaban de generar. El administrador los revisa y aprueba en Pedidos.
-         Los que no caben en el presupuesto semanal se marcan con texto, no solo con color. -->
-    <div th:each="draft : ${drafts}">
-        <h3 th:text="${draft.supplier() + ': $ ' + draft.total()
-                + (draft.deferred() ? ' · aplazado por presupuesto' : ' · entra en el presupuesto')}"></h3>
-        <ul><li th:each="line : ${draft.lines()}" th:text="${line}"></li></ul>
-        <p th:unless="${draft.moqSuggestions().isEmpty()}">Para llegar al pedido mínimo se sugiere agregar:</p>
-        <ul><li th:each="s : ${draft.moqSuggestions()}" th:text="${s}"></li></ul>
-    </div>
+    <!-- Borradores del último análisis. Se revisan y aprueban en Pedidos. -->
+    <th:block th:if="${drafts != null and !drafts.isEmpty()}">
+        <h2>Borradores generados</h2>
+        <div class="tabla-scroll">
+            <table>
+                <thead>
+                <tr><th>Proveedor</th><th>Productos</th><th>Total</th><th>Presupuesto</th>
+                    <th>Para llegar al pedido mínimo</th></tr>
+                </thead>
+                <tbody>
+                <!-- Resaltado: no cabe en el presupuesto semanal; también se dice con texto. -->
+                <tr th:each="draft : ${drafts}" th:classappend="${draft.deferred()} ? 'resaltada'">
+                    <td><a th:href="@{/orders/{id}(id=${draft.orderId()})}" th:text="${draft.supplier()}">Alpina</a></td>
+                    <td><th:block th:each="line : ${draft.lines()}"><span th:text="${line}">44 x Leche</span><br></th:block></td>
+                    <td th:text="${'$ ' + draft.total()}">$ 356950.00</td>
+                    <td th:text="${draft.deferred()} ? 'Aplazado' : 'Entra'">Entra</td>
+                    <td>
+                        <span th:if="${draft.moqSuggestions().isEmpty()}">Nada que agregar</span>
+                        <th:block th:each="s : ${draft.moqSuggestions()}"><span th:text="${s}">18 x Tosh</span><br></th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
 
-    <!-- En pantallas angostas la tabla se desplaza de lado. Los que hay que pedir van primero. -->
-    <div class="tabla-scroll">
+    <h2>Estado de los productos</h2>
+    <p th:if="${rows.isEmpty()}">No hay productos activos.</p>
+    <div class="tabla-scroll" th:unless="${rows.isEmpty()}">
         <table>
+            <thead>
             <tr><th>Código</th><th>Producto</th><th>Proveedor</th><th>Stock vendible</th>
                 <th>Ventas por día</th><th>Punto de reorden</th><th>¿Pedir?</th></tr>
+            </thead>
+            <tbody>
+            <!-- Los que hay que pedir van primero y resaltados. -->
             <tr th:each="row : ${rows}" th:classappend="${row.needsReorder()} ? 'resaltada'">
-                <td th:text="${row.barcode()}"></td>
-                <td th:text="${row.name()}"></td>
-                <td th:text="${row.supplierName()}"></td>
-                <td th:text="${row.availableStock()}"></td>
+                <td th:text="${row.barcode()}">1001</td>
+                <td th:text="${row.name()}">Leche entera Alpina 1 L</td>
+                <td th:text="${row.supplierName()}">Alpina</td>
+                <td th:text="${row.availableStock()}">10</td>
                 <td th:text="${row.unitsPerDay() == null} ? 'Sin historial'
-                        : ${#numbers.formatDecimal(row.unitsPerDay(), 1, 2)}"></td>
-                <td th:text="${row.reorderPoint()}"></td>
-                <td th:text="${row.needsReorder()} ? ${'Sí, ' + row.suggestedQuantity() + ' unidades'} : 'No'"></td>
+                        : ${#numbers.formatDecimal(row.unitsPerDay(), 1, 2)}">6.00</td>
+                <td th:text="${row.reorderPoint()}">12</td>
+                <td th:text="${row.needsReorder()} ? ${'Sí, ' + row.suggestedQuantity() + ' unidades'} : 'No'">Sí, 44 unidades</td>
             </tr>
+            </tbody>
         </table>
     </div>
 </main>
