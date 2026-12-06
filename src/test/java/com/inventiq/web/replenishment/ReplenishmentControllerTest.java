@@ -6,6 +6,7 @@ import com.inventiq.application.replenishment.BudgetResult;
 import com.inventiq.application.replenishment.OrderLineSuggestion;
 import com.inventiq.application.replenishment.ReorderStatus;
 import com.inventiq.application.replenishment.ReplenishmentService;
+import com.inventiq.application.replenishment.ReplenishmentSummary;
 import com.inventiq.domain.model.OrderStatus;
 import com.inventiq.domain.model.PurchaseOrder;
 import com.inventiq.domain.model.PurchaseOrderLine;
@@ -37,12 +38,15 @@ class ReplenishmentControllerTest {
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
         assertEquals("redirect:/replenishment", controller.generateDrafts(redirect));
-        assertEquals("2 puntos de reorden actualizados y 1 borradores creados o ampliados.",
+        assertEquals("2 puntos de reorden actualizados, 1 borradores creados o ampliados. "
+                + "Presupuesto: entran 0 pedidos por $ 0 y se aplazan 1.",
                 redirect.getFlashAttributes().get("message"));
         DraftView draft = ((List<DraftView>) redirect.getFlashAttributes().get("drafts")).get(0);
         assertEquals("Alpina", draft.supplier());
         assertEquals(List.of("19 x Leche"), draft.lines());
         assertEquals(List.of("21 x Avena por $ 50000"), draft.moqSuggestions());
+        // El servicio falso aplaza el pedido 7.
+        assertEquals(true, draft.deferred());
     }
 
     /** Servicio falso: dos filas fijas, una que necesita pedido y otra que no, y un borrador. */
@@ -61,5 +65,9 @@ class ReplenishmentControllerTest {
             return List.of(new OrderLineSuggestion(2L, 21, new BigDecimal("50000"), "rota rápido"));
         }
         public BudgetResult prioritizeUnderBudget(List<Long> ids, BigDecimal budget) { return null; }
+        public ReplenishmentSummary runReplenishmentAnalysis() {
+            return new ReplenishmentSummary(2, generateDraftOrders(),
+                    new BudgetResult(List.of(), List.of(7L), BigDecimal.ZERO));
+        }
     }
 }

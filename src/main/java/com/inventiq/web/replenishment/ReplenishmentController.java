@@ -2,6 +2,7 @@ package com.inventiq.web.replenishment;
 
 import com.inventiq.application.replenishment.ReorderStatus;
 import com.inventiq.application.replenishment.ReplenishmentService;
+import com.inventiq.application.replenishment.ReplenishmentSummary;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,20 +32,20 @@ public class ReplenishmentController {
     }
 
     /**
-     * Botón "Generar borradores": recalcula los puntos de reorden, arma un borrador por proveedor
-     * y, para cada uno, pide las sugerencias para llegar al pedido mínimo. Termina en redirect
-     * para que recargar la página no repita la acción.
+     * Botón "Generar borradores": corre el análisis completo (el mismo de la tarea programada)
+     * y muestra cada borrador con sus sugerencias de pedido mínimo y si quedó aplazado por
+     * presupuesto. Termina en redirect para que recargar la página no repita la acción.
      */
     @PostMapping("/replenishment/drafts")
     public String generateDrafts(RedirectAttributes redirect) {
-        int updated = service.recalculateReorderPoints().size();
+        ReplenishmentSummary summary = service.runReplenishmentAnalysis();
         Map<Long, ReorderStatus> rows = service.reorderOverview().stream()
                 .collect(Collectors.toMap(ReorderStatus::productId, row -> row));
-        List<DraftView> drafts = service.generateDraftOrders().stream()
-                .map(order -> DraftView.of(order, rows, service.suggestMoqCompletion(order.getId())))
+        List<DraftView> drafts = summary.drafts().stream()
+                .map(order -> DraftView.of(order, rows, service.suggestMoqCompletion(order.getId()),
+                        summary.budget().deferredOrderIds().contains(order.getId())))
                 .toList();
-        redirect.addFlashAttribute("message", updated + " puntos de reorden actualizados y "
-                + drafts.size() + " borradores creados o ampliados.");
+        redirect.addFlashAttribute("message", summary.describe());
         redirect.addFlashAttribute("drafts", drafts);
         return "redirect:/replenishment";
     }
