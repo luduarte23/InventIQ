@@ -38,12 +38,15 @@ class ReplenishmentControllerTest {
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
         assertEquals("redirect:/replenishment", controller.generateDrafts(redirect));
-        assertEquals("2 puntos de reorden actualizados y 1 borradores creados o ampliados.",
+        assertEquals("2 puntos de reorden actualizados, 1 borradores creados o ampliados. "
+                + "Presupuesto: entran 0 pedidos por $ 0 y se aplazan 1.",
                 redirect.getFlashAttributes().get("message"));
         DraftView draft = ((List<DraftView>) redirect.getFlashAttributes().get("drafts")).get(0);
         assertEquals("Alpina", draft.supplier());
         assertEquals(List.of("19 x Leche"), draft.lines());
         assertEquals(List.of("21 x Avena por $ 50000"), draft.moqSuggestions());
+        // El servicio falso aplaza el pedido 7.
+        assertEquals(true, draft.deferred());
     }
 
     /** Servicio falso: dos filas fijas, una que necesita pedido y otra que no, y un borrador. */

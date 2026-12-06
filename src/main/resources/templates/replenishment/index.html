@@ -12,9 +12,11 @@
         <button type="submit">Generar borradores</button>
     </form>
 
-    <!-- Borradores que se acaban de generar. El administrador los revisa y aprueba en Pedidos. -->
+    <!-- Borradores que se acaban de generar. El administrador los revisa y aprueba en Pedidos.
+         Los que no caben en el presupuesto semanal se marcan con texto, no solo con color. -->
     <div th:each="draft : ${drafts}">
-        <h3 th:text="${draft.supplier() + ': $ ' + draft.total()}"></h3>
+        <h3 th:text="${draft.supplier() + ': $ ' + draft.total()
+                + (draft.deferred() ? ' · aplazado por presupuesto' : ' · entra en el presupuesto')}"></h3>
         <ul><li th:each="line : ${draft.lines()}" th:text="${line}"></li></ul>
         <p th:unless="${draft.moqSuggestions().isEmpty()}">Para llegar al pedido mínimo se sugiere agregar:</p>
         <ul><li th:each="s : ${draft.moqSuggestions()}" th:text="${s}"></li></ul>
