@@ -36,8 +36,8 @@ class DemoDataTest {
 
     @Test
     void theDemoCatalogHasSuppliersAndProducts() {
-        assertEquals(5, count("select count(*) from suppliers"));
-        assertEquals(96, count("select count(*) from products"));
+        assertEquals(6, count("select count(*) from suppliers"));
+        assertEquals(98, count("select count(*) from products"));
         // Tres productos sin proveedor, para el pedido "por revisar".
         assertEquals(3, count("select count(*) from products where supplier_id is null"));
         // Ningún producto se vende por debajo de su costo.
@@ -72,6 +72,18 @@ class DemoDataTest {
         assertTrue(milk >= 165 && milk <= 195, "unidades de leche en 30 días: " + milk);
         // El Chocolisto (2008) no tiene historial a propósito.
         assertEquals(0, sales.unitsSoldSince(productId("2008"), thirtyDaysAgo));
+    }
+
+    @Test
+    void thereAreOrdersInSeveralStatesAndASupplierWhoseMinimumExceedsTheBudget() {
+        // Pedidos aprobado, enviado y recibido a medias, con su total igual a la suma de sus líneas.
+        assertEquals(3, count("select count(distinct status) from purchase_orders"));
+        assertEquals(0, count("select count(*) from purchase_orders o where o.total_cost <> ("
+                + "select sum(l.quantity_ordered * l.unit_cost) from purchase_order_lines l"
+                + " where l.order_id = o.id)"));
+        // Un proveedor pide un mínimo mayor que el presupuesto semanal.
+        assertEquals(1, count("select count(*) from suppliers"
+                + " where min_order_amount > (select weekly_budget from settings)"));
     }
 
     private long productId(String barcode) {

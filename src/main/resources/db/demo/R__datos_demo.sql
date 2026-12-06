@@ -36,14 +36,16 @@ MERGE INTO users (username, password_hash, role, active) KEY (username)
 -- 3. Configuración de la demo (la fila la crea V2 con presupuesto 0)
 UPDATE settings SET weekly_budget = 500000.00 WHERE id = 1;
 
--- 4. Proveedores. Los números de WhatsApp son ficticios.
+-- 4. Proveedores. Los números de WhatsApp son ficticios. Café Premium La Sabana (ficticio) pide un
+--    mínimo mayor que el presupuesto semanal: muestra el pedido que no alcanza el mínimo sin presupuesto.
 INSERT INTO suppliers (name, whatsapp_number, lead_time_days, min_order_amount,
                        min_order_units, active) VALUES
     ('Alpina', '+573005550001', 1, 150000.00, NULL, TRUE),
     ('Comercial Nutresa', '+573005550002', 3, 300000.00, NULL, TRUE),
     ('Postobón', '+573005550003', 2, NULL, 48, TRUE),
     ('Bavaria', '+573005550004', 2, 200000.00, NULL, TRUE),
-    ('Mayorista Abarrotes La 13', '+573005550005', 4, 400000.00, NULL, TRUE);
+    ('Mayorista Abarrotes La 13', '+573005550005', 4, 400000.00, NULL, TRUE),
+    ('Café Premium La Sabana', '+573005550006', 3, 600000.00, NULL, TRUE);
 
 -- 5. Productos de una tienda de barrio en Bogotá. El código es interno de la tienda, de 4 dígitos:
 --    el primero es el proveedor (1 Alpina, 2 Nutresa, 3 Postobón, 4 Bavaria, 5 mayorista,
@@ -148,7 +150,9 @@ FROM (VALUES
     ('5052', 'Jabón Rey barra 300 g', 4300, 3350, FALSE, 'Mayorista Abarrotes La 13', 3),
     ('9001', 'Arepas de maíz caseras Sary 500 g', 5500, 4300, TRUE, NULL, 3),
     ('9002', 'Bocadillo de guayaba La Villa 300 g', 5800, 4500, TRUE, NULL, 1),
-    ('9003', 'Panela La Gloria 1 kg', 5200, 4050, FALSE, NULL, 3)
+    ('9003', 'Panela La Gloria 1 kg', 5200, 4050, FALSE, NULL, 3),
+    ('6001', 'Café de origen La Sabana 500 g', 32000, 24950, FALSE, 'Café Premium La Sabana', 2),
+    ('6002', 'Café molido La Sabana 250 g', 18000, 14050, FALSE, 'Café Premium La Sabana', 2)
 ) AS v(barcode, name, sale_price, unit_cost, perishable, supplier, safety_stock)
 LEFT JOIN suppliers s ON s.name = v.supplier;
 
@@ -280,7 +284,9 @@ FROM (VALUES
     ('9001', 2, -1, 12),
     ('9002', 2, 6, 10),
     ('9002', 2, 25, 3),
-    ('9003', 1, NULL, 7)
+    ('9003', 1, NULL, 7),
+    ('6001', 2, NULL, 7),
+    ('6002', 40, NULL, 7)
 ) AS v(barcode, quantity, expires_in_days, received_days_ago)
 JOIN products p ON p.barcode = v.barcode;
 
@@ -381,7 +387,9 @@ INSERT INTO demo_sales_rate (n, barcode, units_per_day) VALUES
     (92, '5051', 0.30),
     (93, '5052', 0.80),
     (94, '9001', 1.60),
-    (96, '9003', 1.20);
+    (96, '9003', 1.20),
+    (97, '6001', 1.00),
+    (98, '6002', 3.00);
 
 -- 7.1 Un lote viejo por producto, de donde salieron las unidades vendidas. Termina en 0;
 --     su cantidad recibida se ajusta en 7.4 a lo que se vendió.
@@ -424,3 +432,37 @@ UPDATE batches SET quantity_received = (SELECT COALESCE(SUM(i.quantity), 0) FROM
                                         WHERE i.batch_id = batches.id)
 WHERE quantity_remaining = 0 AND received_at < DATEADD('DAY', -90, CURRENT_TIMESTAMP);
 DROP TABLE demo_sales_rate;
+
+-- 8. Pedidos de ejemplo en varios estados, para mostrar aprobación, envío y recepción sin
+--    crearlos en la demo: uno aprobado (Alpina), uno enviado (Postobón) y uno recibido a
+--    medias (Bavaria), con el lote de lo que ya llegó.
+INSERT INTO purchase_orders (supplier_id, status, needs_review, deferred_by_budget, created_at,
+                             approved_at, sent_at, total_cost)
+SELECT s.id, v.status, FALSE, FALSE, DATEADD('DAY', -v.days_ago, CURRENT_TIMESTAMP),
+       DATEADD('DAY', -v.days_ago, CURRENT_TIMESTAMP),
+       CASE WHEN v.status = 'APPROVED' THEN NULL ELSE DATEADD('DAY', 1 - v.days_ago, CURRENT_TIMESTAMP) END,
+       0
+FROM (VALUES ('Alpina', 'APPROVED', 1), ('Postobón', 'SENT', 3), ('Bavaria', 'PARTIALLY_RECEIVED', 5))
+     AS v(supplier, status, days_ago)
+JOIN suppliers s ON s.name = v.supplier;
+
+INSERT INTO purchase_order_lines (order_id, product_id, quantity_ordered, quantity_received,
+                                  unit_cost, added_by_moq)
+SELECT o.id, p.id, v.ordered, v.received, p.unit_cost, FALSE
+FROM (VALUES ('APPROVED', '1002', 12, 0), ('APPROVED', '1005', 6, 0),
+             ('SENT', '3001', 24, 0), ('SENT', '3005', 12, 0),
+             ('PARTIALLY_RECEIVED', '4003', 24, 12), ('PARTIALLY_RECEIVED', '4006', 12, 0))
+     AS v(status, barcode, ordered, received)
+JOIN purchase_orders o ON o.status = v.status
+JOIN products p ON p.barcode = v.barcode;
+
+UPDATE purchase_orders SET total_cost = (SELECT SUM(l.quantity_ordered * l.unit_cost)
+                                         FROM purchase_order_lines l WHERE l.order_id = purchase_orders.id);
+
+-- Lo que ya llegó del pedido de Bavaria entró como un lote nuevo, ligado al pedido.
+INSERT INTO batches (product_id, quantity_received, quantity_remaining, expiration_date,
+                     received_at, unit_cost, purchase_order_id)
+SELECT l.product_id, l.quantity_received, l.quantity_received, NULL,
+       DATEADD('DAY', -2, CURRENT_TIMESTAMP), l.unit_cost, l.order_id
+FROM purchase_order_lines l JOIN purchase_orders o ON o.id = l.order_id
+WHERE o.status = 'PARTIALLY_RECEIVED' AND l.quantity_received > 0;
