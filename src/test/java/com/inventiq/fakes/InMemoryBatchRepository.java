@@ -2,7 +2,9 @@ package com.inventiq.fakes;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.inventiq.domain.model.Batch;
@@ -74,5 +76,17 @@ public class InMemoryBatchRepository implements BatchRepository {
             }
         }
         return expiring;
+    }
+
+    /** Stock vendible por producto: lotes con unidades y sin vencer. */
+    @Override
+    public Map<Long, Integer> availableStockByProduct(LocalDate today) {
+        Map<Long, Integer> stock = new HashMap<>();
+        for (Batch batch : batches) {
+            if (batch.getQuantityRemaining() > 0 && !batch.isExpired(today)) {
+                stock.merge(batch.getProductId(), batch.getQuantityRemaining(), Integer::sum);
+            }
+        }
+        return stock;
     }
 }

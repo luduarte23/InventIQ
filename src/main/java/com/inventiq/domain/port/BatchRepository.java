@@ -8,6 +8,7 @@ package com.inventiq.domain.port;
 import com.inventiq.domain.model.Batch;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface BatchRepository {
@@ -15,6 +16,8 @@ public interface BatchRepository {
     List<Batch> findAvailableByProduct(Long productId, LocalDate today);
     /** Suma de quantityRemaining de lotes no vencidos (§5.2). */
     int availableStock(Long productId, LocalDate today);
+    /** Stock vendible de todos los productos en una sola consulta: id del producto y unidades. */
+    Map<Long, Integer> availableStockByProduct(LocalDate today);
     List<Batch> findExpiringBefore(LocalDate limit);
     Batch save(Batch batch);
 

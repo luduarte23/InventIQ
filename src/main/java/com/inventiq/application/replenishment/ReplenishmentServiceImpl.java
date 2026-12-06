@@ -77,10 +77,11 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
     @Transactional
     public List<Long> recalculateReorderPoints() {
         Settings config = settings.get();
+        Map<Long, Integer> sold = soldInWindow(config);
         Map<Long, Supplier> supplierById = supplierById();
         List<Long> updated = new ArrayList<>();
         for (Product product : products.findAllActive()) {
-            Optional<BigDecimal> velocity = velocityOf(product, config);
+            Optional<BigDecimal> velocity = velocityOf(product, config, sold);
             int newRop = ReorderPointCalculator.reorderPoint(velocity,
                     leadTimeOf(product, supplierById), product.getSafetyStock());
             int oldRop = product.getReorderPoint();
@@ -105,22 +106,24 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
     @Transactional
     public List<PurchaseOrder> generateDraftOrders() {
         Settings config = settings.get();
+        Map<Long, Integer> sold = soldInWindow(config);
         Map<Long, Supplier> supplierById = supplierById();
         LocalDate today = LocalDate.now(clock);
+        Map<Long, Integer> stockById = batches.availableStockByProduct(today);
         Map<Long, PurchaseOrder> drafts = new HashMap<>();
         for (PurchaseOrder open : orders.findByStatus(OrderStatus.DRAFT)) {
             drafts.put(open.getSupplierId(), open);
         }
         Set<PurchaseOrder> changed = new LinkedHashSet<>();
         for (Product product : products.findAllActive()) {
-            int stock = batches.availableStock(product.getId(), today);
+            int stock = stockById.getOrDefault(product.getId(), 0);
             PurchaseOrder draft = drafts.computeIfAbsent(product.getSupplierId(),
                     supplierId -> PurchaseOrder.draft(supplierId, Instant.now(clock)));
             if (!product.needsReorder(stock) || draft.getLines().stream()
                     .anyMatch(line -> line.getProductId().equals(product.getId()))) {
                 continue;
             }
-            int quantity = ReorderPointCalculator.suggestedQuantity(velocityOf(product, config),
+            int quantity = ReorderPointCalculator.suggestedQuantity(velocityOf(product, config, sold),
                     leadTimeOf(product, supplierById), config.getReviewPeriodDays(),
                     product.getSafetyStock(), stock);
             draft.addLine(new PurchaseOrderLine(null, draft.getId(), product.getId(), quantity, 0,
@@ -156,10 +159,11 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
             return List.of();
         }
         Settings config = settings.get();
+        Map<Long, Integer> sold = soldInWindow(config);
         List<MoqCandidate> candidates = new ArrayList<>();
         Map<Long, BigDecimal> velocityById = new HashMap<>();
         for (Product product : products.findAllActive()) {
-            Optional<BigDecimal> velocity = velocityOf(product, config);
+            Optional<BigDecimal> velocity = velocityOf(product, config, sold);
             boolean inOrder = order.getLines().stream()
                     .anyMatch(line -> line.getProductId().equals(product.getId()));
             if (supplier.get().getId().equals(product.getSupplierId()) && !inOrder && velocity.isPresent()) {
@@ -190,6 +194,7 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
     @Transactional
     public BudgetResult prioritizeUnderBudget(List<Long> draftOrderIds, BigDecimal availableBudget) {
         Settings config = settings.get();
+        Map<Long, Integer> sold = soldInWindow(config);
         List<BudgetCandidate> candidates = new ArrayList<>();
         for (Long id : draftOrderIds) {
             PurchaseOrder order = findOrder(id);
@@ -197,7 +202,7 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
             for (PurchaseOrderLine line : order.getLines()) {
                 Product product = products.findById(line.getProductId()).orElseThrow();
                 dailyProfit = dailyProfit.add(BudgetPrioritizer.dailyProfit(product.getSalePrice(),
-                        line.getUnitCost(), velocityOf(product, config).orElse(BigDecimal.ZERO)));
+                        line.getUnitCost(), velocityOf(product, config, sold).orElse(BigDecimal.ZERO)));
             }
             candidates.add(new BudgetCandidate(id, order.getTotalCost(), dailyProfit));
         }
@@ -238,12 +243,14 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
     @Transactional(readOnly = true)
     public List<ReorderStatus> reorderOverview() {
         Settings config = settings.get();
+        Map<Long, Integer> sold = soldInWindow(config);
         Map<Long, Supplier> supplierById = supplierById();
         LocalDate today = LocalDate.now(clock);
+        Map<Long, Integer> stockById = batches.availableStockByProduct(today);
         List<ReorderStatus> rows = new ArrayList<>();
         for (Product product : products.findAllActive()) {
-            int stock = batches.availableStock(product.getId(), today);
-            Optional<BigDecimal> velocity = velocityOf(product, config);
+            int stock = stockById.getOrDefault(product.getId(), 0);
+            Optional<BigDecimal> velocity = velocityOf(product, config, sold);
             boolean needsReorder = product.needsReorder(stock);
             int quantity = needsReorder ? ReorderPointCalculator.suggestedQuantity(velocity,
                     leadTimeOf(product, supplierById), config.getReviewPeriodDays(),
@@ -263,11 +270,21 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
                 .orElseThrow(() -> new IllegalArgumentException("El pedido " + id + " no existe"));
     }
 
-    /** Unidades por día en la ventana de ventas de la configuración (solo ventas cerradas). */
-    private Optional<BigDecimal> velocityOf(Product product, Settings config) {
-        int days = config.getSalesWindowDays();
-        Instant since = Instant.now(clock).minus(days, ChronoUnit.DAYS);
-        return SalesVelocityCalculator.unitsPerDay(sales.unitsSoldSince(product.getId(), since), days);
+    /**
+     * Unidades vendidas por producto en la ventana de la configuración (solo ventas cerradas).
+     * Es una sola consulta para todos los productos: con una por producto, 1.000 productos
+     * pasaban de la meta de 1,5 segundos.
+     */
+    private Map<Long, Integer> soldInWindow(Settings config) {
+        return sales.unitsSoldSinceByProduct(
+                Instant.now(clock).minus(config.getSalesWindowDays(), ChronoUnit.DAYS));
+    }
+
+    /** Unidades por día del producto; vacío si no vendió nada en la ventana. */
+    private static Optional<BigDecimal> velocityOf(Product product, Settings config,
+                                                   Map<Long, Integer> sold) {
+        return SalesVelocityCalculator.unitsPerDay(sold.getOrDefault(product.getId(), 0),
+                config.getSalesWindowDays());
     }
 
     /** Días que tarda el proveedor; sin proveedor no se conoce el plazo y se toma 0. */
