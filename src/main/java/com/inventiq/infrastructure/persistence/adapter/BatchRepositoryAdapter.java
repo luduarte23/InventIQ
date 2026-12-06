@@ -8,7 +8,9 @@ import com.inventiq.infrastructure.persistence.jpa.BatchJpaRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
 
 /** Implementa el puerto BatchRepository del dominio usando JPA. */
@@ -33,6 +35,12 @@ public class BatchRepositoryAdapter implements BatchRepository {
         }
         batches.sort((a, b) -> FifoAllocator.compareFifo(a, b));
         return batches;
+    }
+
+    @Override
+    public Map<Long, Integer> availableStockByProduct(LocalDate today) {
+        List<Object[]> rows = jpa.sumAvailableByProduct(today);
+        return rows.stream().collect(Collectors.toMap(r -> (Long) r[0], r -> ((Number) r[1]).intValue()));
     }
 
     @Override

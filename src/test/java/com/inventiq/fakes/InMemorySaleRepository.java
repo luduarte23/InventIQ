@@ -4,6 +4,8 @@ import com.inventiq.domain.model.Sale;
 import com.inventiq.domain.model.SaleItem;
 import com.inventiq.domain.port.SaleRepository;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -56,5 +58,17 @@ public class InMemorySaleRepository implements SaleRepository {
             }
         }
         return total;
+    }
+
+    /** Unidades vendidas por producto desde 'since', solo ventas cerradas. */
+    @Override
+    public Map<Long, Integer> unitsSoldSinceByProduct(Instant since) {
+        Map<Long, Integer> sold = new HashMap<>();
+        for (Sale sale : sales) {
+            if (sale.isClosed() && !sale.getCreatedAt().isBefore(since)) {
+                sale.getItems().forEach(i -> sold.merge(i.getProductId(), i.getQuantity(), Integer::sum));
+            }
+        }
+        return sold;
     }
 }
