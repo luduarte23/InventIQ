@@ -44,4 +44,6 @@ public interface PurchasingService {
     PurchaseOrder continueDespiteBudget(Long orderId, Long adminUserId);
 
     PurchaseOrder deferToNextPeriod(Long orderId, Long adminUserId);
+
+    PurchaseOrder cancelOrder(Long orderId, Long adminUserId);
 }
