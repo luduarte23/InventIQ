@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
+import com.inventiq.domain.model.AlertType;
 import com.inventiq.domain.model.AuditAction;
 import com.inventiq.domain.model.AuditLog;
 import com.inventiq.domain.model.Batch;
@@ -21,17 +23,15 @@ import com.inventiq.domain.model.PurchaseOrder;
 import com.inventiq.domain.model.PurchaseOrderLine;
 import com.inventiq.domain.model.Settings;
 import com.inventiq.domain.model.Supplier;
+import com.inventiq.domain.port.MessageNotifier;
+import com.inventiq.domain.port.NotificationResult;
+import com.inventiq.fakes.InMemoryAlertRepository;
 import com.inventiq.fakes.InMemoryAuditLogRepository;
 import com.inventiq.fakes.InMemoryBatchRepository;
 import com.inventiq.fakes.InMemoryProductRepository;
 import com.inventiq.fakes.InMemoryPurchaseOrderRepository;
 import com.inventiq.fakes.InMemorySettingsRepository;
 import com.inventiq.fakes.InMemorySupplierRepository;
-import com.inventiq.domain.model.AlertType;
-import com.inventiq.domain.port.MessageNotifier;
-import com.inventiq.domain.port.NotificationResult;
-import com.inventiq.fakes.InMemoryAlertRepository;
-import java.util.ArrayList;
 
 /** Pruebas de PurchasingServiceImpl con repositorios falsos: sin Spring ni base de datos. */
 class PurchasingServiceImplTest {
@@ -57,7 +57,7 @@ class PurchasingServiceImplTest {
     };
     private final PurchasingServiceImpl service = new PurchasingServiceImpl(settings, batches,
             orders, products, suppliers, notifier, new DatabaseAlertService(alertRepository, CLOCK),
-            new DatabaseAuditRecorder(auditLogs, CLOCK), CLOCK);
+            alertRepository, new DatabaseAuditRecorder(auditLogs, CLOCK), CLOCK);
 
     // ---------- Parámetros (FR-08) ----------
 
