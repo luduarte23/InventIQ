@@ -147,6 +147,12 @@ class AccessRulesTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void cashierCannotCancelOrders() throws Exception {
+        mockMvc.perform(post("/orders/1/cancel").with(TestUsers.cashier()).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
     // ---------- Administrador ----------
 
     @Test

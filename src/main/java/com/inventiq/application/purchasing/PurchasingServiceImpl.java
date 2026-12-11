@@ -422,5 +422,26 @@ public class PurchasingServiceImpl implements PurchasingService {
             alertRepository.save(alert);
         }
     }
+
+
+    /** cancelar pedidos*/
+    @Override
+    @Transactional
+    public PurchaseOrder cancelOrder(Long orderId, Long adminUserId) {
+        PurchaseOrder order = getOrder(orderId);
+        OrderStatus before = order.getStatus();
+        order.cancel();
+        PurchaseOrder saved = orders.save(order);
+        audit.record(AuditAction.ORDER_CANCELLED, "PurchaseOrder", orderId,
+                "Cancelado en estado " + before + ": " + saved.getLines().size()
+                        + " productos por $ " + saved.getTotalCost(), adminUserId);
+        for (Alert alert : alertRepository.findUnresolved()) {
+            if (alert.isAbout("PurchaseOrder", orderId)) {
+                alert.resolve();
+                alertRepository.save(alert);
+            }
+        }
+        return saved;
+    }
     
 }
