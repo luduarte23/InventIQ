@@ -85,3 +85,10 @@ tr.resaltada { background: #fff3cd; }
     .formulario-linea { display: flex; gap: 12px; align-items: flex-end; }
     .formulario-linea label { flex: 1; }
 }
+
+/* Auditoría (D9): filtros en fila y detalle que sí parte las líneas. */
+.filtros { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: flex-end; }
+.filtros > div { flex: 1 1 200px; }
+.filtros .acciones { flex: 0 0 auto; align-items: center; }
+td.detalle { white-space: normal; min-width: 200px; }
+td.detalle p { margin: 6px 0 0 0; }

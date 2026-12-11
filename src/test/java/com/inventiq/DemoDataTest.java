@@ -1,17 +1,18 @@
 package com.inventiq;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.inventiq.domain.port.SaleRepository;
-import com.inventiq.domain.port.SettingsRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.inventiq.domain.port.SaleRepository;
+import com.inventiq.domain.port.SettingsRepository;
 
 /**
  * Carga las migraciones normales MÁS los datos demo (db/demo) sobre una base en memoria
@@ -84,6 +85,14 @@ class DemoDataTest {
         // Un proveedor pide un mínimo mayor que el presupuesto semanal.
         assertEquals(1, count("select count(*) from suppliers"
                 + " where min_order_amount > (select weekly_budget from settings)"));
+    }
+
+    @Test
+    void theAuditHasDecisionsOfTheEngineAndOfTheAdmin() {
+        // D9: /audit no arranca vacía; hay decisiones del motor (sin usuario) y del administrador.
+        assertTrue(count("select count(*) from audit_logs where actor_user_id is null") > 0);
+        assertTrue(count("select count(*) from audit_logs a join users u on u.id = a.actor_user_id"
+                + " where u.username = 'admin'") > 0);
     }
 
     private long productId(String barcode) {

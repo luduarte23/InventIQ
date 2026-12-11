@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Auditoría')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: barra}"></header>
+
+<main class="contenido">
+    <h1>Auditoría</h1>
+    <p th:text="${'Decisiones del motor y del administrador, de la más reciente a la más antigua (se revisan las últimas '
+                 + maxEntries + ').'}">Decisiones recientes.</p>
+
+    <!-- Filtros: el formulario usa GET, así la dirección filtrada se puede guardar o compartir. -->
+    <form method="get" th:action="@{/audit}" class="filtros">
+        <div>
+            <label for="action">Acción</label>
+            <select id="action" name="action">
+                <option value="">Todas</option>
+                <option th:each="a : ${actions}" th:value="${a}"
+                        th:text="${T(com.inventiq.application.admin.AuditEntry).labelOf(a)}"
+                        th:selected="${a == selectedAction}">Pedido aprobado</option>
+            </select>
+        </div>
+        <div>
+            <label for="entityType">Entidad</label>
+            <select id="entityType" name="entityType">
+                <option value="">Todas</option>
+                <option th:each="t : ${entityTypes}" th:value="${t}"
+                        th:text="${T(com.inventiq.application.admin.AuditEntry).entityLabelOf(t)}"
+                        th:selected="${t == selectedEntityType}">Pedido</option>
+            </select>
+        </div>
+        <div class="acciones">
+            <button type="submit">Filtrar</button>
+            <a th:href="@{/audit}">Quitar filtros</a>
+        </div>
+    </form>
+
+    <p th:if="${entries.isEmpty()}">No hay decisiones registradas con estos filtros.</p>
+
+    <div class="tabla-scroll" th:unless="${entries.isEmpty()}">
+        <table>
+            <thead>
+            <tr><th>Fecha</th><th>Acción</th><th>Entidad</th><th>Quién</th><th>Detalle</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="e : ${entries}">
+                <td th:text="${#temporals.format(e.when(), 'dd/MM/yyyy HH:mm')}">10/12/2026 06:00</td>
+                <td th:text="${e.actionLabel()}">Pedido aprobado</td>
+                <td th:with="link=${@entityLinks.forAudit(e)}">
+                    <a th:if="${link}" th:href="@{${link}}" th:text="${e.entityName()}">Pedido #4</a>
+                    <span th:unless="${link}" th:text="${e.entityName()}">Lote #9</span>
+                </td>
+                <td th:text="${e.actor()}">admin</td>
+                <td class="detalle">
+                    <span th:if="${e.details() == null}">—</span>
+                    <span th:if="${e.details() != null and #strings.length(e.details()) <= 50}"
+                          th:text="${e.details()}">2 productos por $ 30000.00</span>
+                    <!-- Un detalle largo se despliega al pulsar, para que la tabla no crezca. -->
+                    <details th:if="${e.details() != null and #strings.length(e.details()) > 50}">
+                        <summary th:text="${#strings.abbreviate(e.details(), 50)}">3 productos por $ 120000</summary>
+                        <p th:text="${e.details()}">3 productos por $ 120000.00</p>
+                    </details>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>
