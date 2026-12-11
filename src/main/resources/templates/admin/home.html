@@ -8,7 +8,41 @@
     <h1>Inicio</h1>
 
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
+    <p class="mensaje aviso" th:if="${notice}" th:text="${notice}">Pedido aprobado</p>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
+
+    <!-- D13, NFR-02: aprobar un borrador desde aquí es 1 clic. El enlace del pedido abre el
+         detalle para revisarlo antes (2 clics). -->
+    <h2>Borradores por aprobar</h2>
+    <p th:if="${drafts.isEmpty()}">No hay borradores pendientes.</p>
+    <div class="tabla-scroll" th:unless="${drafts.isEmpty()}">
+        <table>
+            <thead>
+            <tr><th>Pedido</th><th>Total</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="d : ${drafts}" th:classappend="${d.needsBudgetDecision()} ? 'resaltada'">
+                <!-- Tres columnas para que el botón se vea sin desplazar a 360 px. -->
+                <td class="pedido">
+                    <a th:href="@{/orders/{id}(id=${d.orderId()})}"
+                       th:text="${'#' + d.orderId() + ' ' + d.supplierName()}">#4 Alpina</a>
+                    <br><small th:text="${d.productCount() + ' productos'}">3 productos</small>
+                </td>
+                <td th:text="${'$ ' + d.totalCost()}">$ 21000.00</td>
+                <td>
+                    <form method="post" th:action="@{/orders/{id}/approve(id=${d.orderId()})}"
+                          th:unless="${d.needsBudgetDecision()}">
+                        <input type="hidden" name="back" value="/admin">
+                        <button type="submit">Aprobar</button>
+                    </form>
+                    <!-- Fuera del presupuesto o bajo el mínimo: se decide en el pedido (D10). -->
+                    <a class="boton" th:if="${d.needsBudgetDecision()}"
+                       th:href="@{/orders/{id}(id=${d.orderId()})}">Decidir</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
 
     <h2>Alertas sin resolver</h2>
     <p th:if="${alerts.isEmpty()}">No hay alertas pendientes.</p>

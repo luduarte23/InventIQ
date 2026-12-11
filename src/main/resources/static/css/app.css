@@ -116,3 +116,7 @@ a.boton {
 .alerta .acciones { margin-top: 10px; }
 
 button.peligro { background: #b42318; }
+
+
+/* Borradores por aprobar en el inicio, el pedido parte la línea para que quepa a 360 px. */
+td.pedido { white-space: normal; min-width: 110px; }

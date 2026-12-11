@@ -106,7 +106,8 @@ public class OrdersController {
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:" + (back.startsWith("/orders") ? back : "/orders");
+        // Solo vuelve a pantallas propias.
+        return "redirect:" + (back.startsWith("/orders") || back.equals("/admin") ? back : "/orders");
     }
 
     /** Botón "Enviar al proveedor". Si el WhatsApp falla queda una alerta en el inicio. */

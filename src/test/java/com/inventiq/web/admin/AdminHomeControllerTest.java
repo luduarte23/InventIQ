@@ -1,22 +1,29 @@
 package com.inventiq.web.admin;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-import com.inventiq.application.admin.AlertInboxService;
-import com.inventiq.domain.model.Alert;
-import com.inventiq.domain.model.AlertType;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
+
+import com.inventiq.application.admin.AlertInboxService;
+import com.inventiq.application.purchasing.PendingDraft;
+import com.inventiq.application.purchasing.PurchasingService;
+import com.inventiq.domain.model.Alert;
+import com.inventiq.domain.model.AlertType;
 
 /** Pruebas del controlador con un servicio falso: sin servidor ni base de datos. */
 class AdminHomeControllerTest {
 
     private final FakeService service = new FakeService();
-    private final AdminHomeController controller = new AdminHomeController(service);
+    private final PurchasingService purchasing = mock(PurchasingService.class);
+    private final AdminHomeController controller = new AdminHomeController(service, purchasing);
 
     @Test
     void theHomeShowsTheUnresolvedAlerts() {
@@ -24,6 +31,17 @@ class AdminHomeControllerTest {
 
         assertEquals("admin/home", controller.home(model));
         assertEquals(service.alerts, model.get("alerts"));
+    }
+
+    @Test
+    void theHomeShowsTheDraftsAwaitingApproval() {
+        List<PendingDraft> drafts = List.of(new PendingDraft(4L, "Alpina", 2, new BigDecimal("21000.00"), false));
+        when(purchasing.pendingDrafts()).thenReturn(drafts);
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        controller.home(model);
+
+        assertEquals(drafts, model.get("drafts"));
     }
 
     @Test
