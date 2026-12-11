@@ -466,3 +466,29 @@ SELECT l.product_id, l.quantity_received, l.quantity_received, NULL,
        DATEADD('DAY', -2, CURRENT_TIMESTAMP), l.unit_cost, l.order_id
 FROM purchase_order_lines l JOIN purchase_orders o ON o.id = l.order_id
 WHERE o.status = 'PARTIALLY_RECEIVED' AND l.quantity_received > 0;
+
+-- 9. Auditoría de los pedidos de ejemplo (D9), para que /audit muestre decisiones del motor
+--    ("Sistema", sin usuario) y del administrador desde el primer momento. Los textos siguen
+--    el formato que escriben ReplenishmentServiceImpl y PurchasingServiceImpl.
+INSERT INTO audit_logs (created_at, actor_user_id, action, entity_type, entity_id, details)
+SELECT DATEADD('HOUR', -1, o.created_at), NULL, 'DRAFT_ORDER_CREATED', 'PurchaseOrder', o.id,
+       (SELECT COUNT(*) FROM purchase_order_lines l WHERE l.order_id = o.id)
+           || ' productos, total ' || o.total_cost
+FROM purchase_orders o;
+
+INSERT INTO audit_logs (created_at, actor_user_id, action, entity_type, entity_id, details)
+SELECT o.approved_at, (SELECT id FROM users WHERE username = 'admin'), 'ORDER_APPROVED',
+       'PurchaseOrder', o.id,
+       (SELECT COUNT(*) FROM purchase_order_lines l WHERE l.order_id = o.id)
+           || ' productos por $ ' || o.total_cost
+FROM purchase_orders o WHERE o.approved_at IS NOT NULL;
+
+INSERT INTO audit_logs (created_at, actor_user_id, action, entity_type, entity_id, details)
+SELECT DATEADD('DAY', -2, CURRENT_TIMESTAMP), (SELECT id FROM users WHERE username = 'admin'),
+       'ORDER_RECEIVED', 'PurchaseOrder', o.id,
+       '12 unidades en 1 productos; estado PARTIALLY_RECEIVED; pendientes: 24'
+FROM purchase_orders o WHERE o.status = 'PARTIALLY_RECEIVED';
+
+INSERT INTO audit_logs (created_at, actor_user_id, action, entity_type, entity_id, details)
+VALUES (DATEADD('DAY', -7, CURRENT_TIMESTAMP), (SELECT id FROM users WHERE username = 'admin'),
+        'SETTINGS_CHANGED', 'Settings', 1, 'presupuesto semanal: 0.00 -> 500000.00');
