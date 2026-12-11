@@ -111,6 +111,14 @@
     <p th:if="${order.status.name() == 'SENT' or order.status.name() == 'PARTIALLY_RECEIVED'}">
         <a th:href="@{/receiving/{id}(id=${order.id})}">Registrar la llegada de este pedido</a>
     </p>
+    <!-- se cancela en borrador, aprobado o enviado. Pide confirmación porque no se deshace. -->
+    <form method="post" th:action="@{/orders/{id}/cancel(id=${order.id})}"
+          th:if="${order.status.name() == 'DRAFT' or order.status.name() == 'APPROVED' or order.status.name() == 'SENT'}"
+          onsubmit="return confirm('¿Cancelar este pedido? No se puede deshacer.')">
+        <div class="acciones"><button type="submit" class="peligro">Cancelar pedido</button></div>
+    </form>
+    <p class="mensaje aviso" th:if="${order.status.name() == 'CANCELLED'}">
+        Este pedido está cancelado. Si ya se lo habías enviado al proveedor, avísale que no lo despache.</p>
     <p><a th:href="@{/orders}">Volver a la lista</a></p>
 </main>
 </body>

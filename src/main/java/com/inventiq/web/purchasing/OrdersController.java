@@ -149,4 +149,16 @@ public class OrdersController {
         }
         return "redirect:/orders/" + orderId;
     }
+    /** "Cancelar pedido" en borrador, aprobado o enviado. */
+    @PostMapping("/orders/{orderId}/cancel")
+    public String cancel(@PathVariable Long orderId, @AuthenticationPrincipal AuthenticatedUser user,
+                         RedirectAttributes redirect) {
+        try {
+            purchasing.cancelOrder(orderId, user.userId());
+            redirect.addFlashAttribute("notice", "Pedido #" + orderId + " cancelado.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/orders/" + orderId;
+    }
 }
