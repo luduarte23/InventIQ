@@ -8,19 +8,26 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.inventiq.application.admin.AlertInboxService;
+import com.inventiq.application.purchasing.PurchasingService;
 
-/** Inicio del administrador (D3): sus alertas sin resolver. Solo delega en el servicio. */
+/**
+ * Inicio del administrador: borradores por aprobar (D13, NFR-02) y alertas sin resolver (D3).
+ * Solo delega en los servicios.
+ */
 @Controller
 public class AdminHomeController {
 
     private final AlertInboxService alerts;
+    private final PurchasingService purchasing;
 
-    public AdminHomeController(AlertInboxService alerts) {
+    public AdminHomeController(AlertInboxService alerts, PurchasingService purchasing) {
         this.alerts = alerts;
+        this.purchasing = purchasing;
     }
 
     @GetMapping("/admin")
     public String home(Model model) {
+        model.addAttribute("drafts", purchasing.pendingDrafts());
         model.addAttribute("alerts", alerts.unresolvedAlerts());
         return "admin/home";
     }
