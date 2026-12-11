@@ -71,6 +71,18 @@
                 </tbody>
             </table>
         </div>
+        <!-- D14: aceptar todas las sugerencias con un solo clic. Manda las listas al mismo
+             formulario de líneas, cada una marcada como sugerida para el mínimo. -->
+        <form method="post" th:action="@{/orders/{id}/lines(id=${order.id})}">
+            <th:block th:each="s : ${suggestions}">
+                <input type="hidden" name="productId" th:value="${s.productId()}">
+                <input type="hidden" name="quantity" th:value="${s.suggestedQuantity()}">
+                <input type="hidden" name="addedByMoq" value="true">
+            </th:block>
+            <div class="acciones">
+                <button type="submit" th:text="${'Agregar todas (queda en $ ' + suggestedTotal + ')'}">Agregar todas</button>
+            </div>
+        </form>
     </th:block>
 
     <!-- D10, HU-02 esc. 2: fuera del presupuesto o bajo el mínimo sin presupuesto, el

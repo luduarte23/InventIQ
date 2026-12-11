@@ -64,10 +64,9 @@ public class OrdersController {
         }
        
         // Borrador con proveedor: sugerencias para llegar a su pedido mínimo y el total si se aceptan.
-        // Un borrador aplazado no las calcula: sin presupuesto no hay qué agregar, y así no se
-        // vuelve a crear la alerta del mínimo después de que el administrador decidió aplazarlo.
-        if (order.getSupplierId() != null && order.getStatus() == OrderStatus.DRAFT
-                && !order.isDeferredByBudget()) {
+        // También en un borrador aplazado: el aplazamiento solo dice que no cabe esta semana, y
+        // ver qué falta para el mínimo sirve para decidir (D14).
+        if (order.getSupplierId() != null && order.getStatus() == OrderStatus.DRAFT) {
             List<OrderLineSuggestion> suggestions = replenishment.suggestMoqCompletion(orderId);
             model.addAttribute("suggestions", suggestions);
             model.addAttribute("suggestedTotal", suggestions.stream().map(OrderLineSuggestion::lineCost)
