@@ -13,23 +13,18 @@
     <h2>Alertas sin resolver</h2>
     <p th:if="${alerts.isEmpty()}">No hay alertas pendientes.</p>
 
-    <div class="tabla-scroll" th:unless="${alerts.isEmpty()}">
-        <table>
-            <thead>
-            <tr><th>Tipo</th><th>Detalle</th><th></th></tr>
-            </thead>
-            <tbody>
-            <tr th:each="alert : ${alerts}">
-                <td th:text="${alert.type}">LOW_STOCK</td>
-                <td th:text="${alert.message}">Quedan 2 yogures</td>
-                <td>
-                    <form method="post" th:action="@{/admin/alerts/{id}/resolve(id=${alert.id})}">
-                        <button type="submit" class="secundario">Resolver</button>
-                    </form>
-                </td>
-            </tr>
-            </tbody>
-        </table>
+    <!-- D12: cada alerta es una tarjeta (se lee bien a 360 px) con un botón que lleva a la
+         pantalla donde se arregla el problema. -->
+    <div class="alerta" th:each="alert : ${alerts}" th:with="link=${@alertActions.link(alert)}">
+        <strong th:text="${@alertActions.label(alert.type)}">Stock bajo</strong>
+        <p th:text="${alert.message}">Quedan 2 yogures</p>
+        <div class="acciones">
+            <a class="boton" th:if="${link}" th:href="@{${link}}"
+               th:text="${@alertActions.button(alert)}">Ver stock</a>
+            <form method="post" th:action="@{/admin/alerts/{id}/resolve(id=${alert.id})}">
+                <button type="submit" class="secundario">Marcar resuelta</button>
+            </form>
+        </div>
     </div>
 </main>
 </body>
