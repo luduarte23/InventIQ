@@ -62,13 +62,18 @@ public class OrdersController {
         if (order.getSupplierId() != null && order.getStatus() != OrderStatus.DRAFT) {
             model.addAttribute("message", purchasing.buildSupplierMessage(orderId));
         }
+       
         // Borrador con proveedor: sugerencias para llegar a su pedido mínimo y el total si se aceptan.
-        if (order.getSupplierId() != null && order.getStatus() == OrderStatus.DRAFT) {
+        // Un borrador aplazado no las calcula: sin presupuesto no hay qué agregar, y así no se
+        // vuelve a crear la alerta del mínimo después de que el administrador decidió aplazarlo.
+        if (order.getSupplierId() != null && order.getStatus() == OrderStatus.DRAFT
+                && !order.isDeferredByBudget()) {
             List<OrderLineSuggestion> suggestions = replenishment.suggestMoqCompletion(orderId);
             model.addAttribute("suggestions", suggestions);
             model.addAttribute("suggestedTotal", suggestions.stream().map(OrderLineSuggestion::lineCost)
                     .reduce(order.getTotalCost(), BigDecimal::add));
         }
+        model.addAttribute("budgetDecision", purchasing.needsBudgetDecision(orderId));
         return "orders/detail";
     }
 
@@ -111,6 +116,34 @@ public class OrdersController {
         try {
             purchasing.sendOrder(orderId, user.userId());
             redirect.addFlashAttribute("notice", "Pedido #" + orderId + " marcado como enviado.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/orders/" + orderId;
+    }
+
+    /** "Continuar con el borrador". El pedido queda aprobado. */
+    @PostMapping("/orders/{orderId}/continue")
+    public String continueDespiteBudget(@PathVariable Long orderId,
+                                        @AuthenticationPrincipal AuthenticatedUser user,
+                                        RedirectAttributes redirect) {
+        try {
+            purchasing.continueDespiteBudget(orderId, user.userId());
+            redirect.addFlashAttribute("notice", "Pedido #" + orderId + " aprobado fuera del presupuesto.");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/orders/" + orderId;
+    }
+
+    /** "Aplazar al siguiente periodo". Sigue en borrador. */
+    @PostMapping("/orders/{orderId}/defer")
+    public String deferToNextPeriod(@PathVariable Long orderId,
+                                    @AuthenticationPrincipal AuthenticatedUser user,
+                                    RedirectAttributes redirect) {
+        try {
+            purchasing.deferToNextPeriod(orderId, user.userId());
+            redirect.addFlashAttribute("notice", "Pedido #" + orderId + " aplazado al siguiente periodo.");
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }

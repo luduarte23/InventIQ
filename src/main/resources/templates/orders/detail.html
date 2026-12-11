@@ -73,7 +73,27 @@
         </div>
     </th:block>
 
-    <form method="post" th:action="@{/orders/{id}/approve(id=${order.id})}" th:if="${order.status.name() == 'DRAFT'}">
+    <!-- D10, HU-02 esc. 2: fuera del presupuesto o bajo el mínimo sin presupuesto, el
+         administrador decide. Estos botones reemplazan a "Aprobar". -->
+    <th:block th:if="${budgetDecision}">
+        <h2>Decidir el pedido</h2>
+        <p class="mensaje aviso" th:if="${order.deferredByBudget}">
+            Este pedido está aplazado: no cabe en el presupuesto de la semana. Si lo dejas aplazado,
+            el próximo análisis de reabastecimiento lo vuelve a evaluar.</p>
+        <p class="mensaje aviso" th:unless="${order.deferredByBudget}">
+            Este pedido no llega al mínimo del proveedor y el presupuesto no alcanza para completarlo.</p>
+        <div class="acciones">
+            <form method="post" th:action="@{/orders/{id}/continue(id=${order.id})}">
+                <button type="submit">Continuar con el borrador</button>
+            </form>
+            <form method="post" th:action="@{/orders/{id}/defer(id=${order.id})}">
+                <button type="submit" class="secundario">Aplazar al siguiente periodo</button>
+            </form>
+        </div>
+    </th:block>
+
+    <form method="post" th:action="@{/orders/{id}/approve(id=${order.id})}"
+          th:if="${order.status.name() == 'DRAFT' and !budgetDecision}">
         <input type="hidden" name="back" th:value="${'/orders/' + order.id}">
         <div class="acciones"><button type="submit">Aprobar</button></div>
     </form>
