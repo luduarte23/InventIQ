@@ -11,6 +11,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.inventiq.domain.model.Alert;
 import com.inventiq.domain.model.AlertType;
 import com.inventiq.domain.model.AuditAction;
 import com.inventiq.domain.model.Batch;
@@ -20,6 +21,7 @@ import com.inventiq.domain.model.PurchaseOrder;
 import com.inventiq.domain.model.PurchaseOrderLine;
 import com.inventiq.domain.model.Settings;
 import com.inventiq.domain.model.Supplier;
+import com.inventiq.domain.port.AlertRepository;
 import com.inventiq.domain.port.AlertService;
 import com.inventiq.domain.port.AuditRecorder;
 import com.inventiq.domain.port.BatchRepository;
@@ -46,13 +48,15 @@ public class PurchasingServiceImpl implements PurchasingService {
     private final SupplierRepository suppliers;
     private final MessageNotifier notifier;
     private final AlertService alerts;
+        private final AlertRepository alertRepository;
     private final AuditRecorder audit;
     private final Clock clock;
 
     public PurchasingServiceImpl(SettingsRepository settings, BatchRepository batches,
                                  PurchaseOrderRepository orders, ProductRepository products,
                                  SupplierRepository suppliers, MessageNotifier notifier,
-                                 AlertService alerts, AuditRecorder audit, Clock clock) {
+                                 AlertService alerts, AlertRepository alertRepository,
+                                 AuditRecorder audit, Clock clock) {
         this.settings = settings;
         this.batches = batches;
         this.orders = orders;
@@ -60,6 +64,7 @@ public class PurchasingServiceImpl implements PurchasingService {
         this.suppliers = suppliers;
         this.notifier = notifier;
         this.alerts = alerts;
+        this.alertRepository = alertRepository;
         this.audit = audit;
         this.clock = clock;
     }
@@ -358,5 +363,64 @@ public class PurchasingServiceImpl implements PurchasingService {
                 .orElseThrow(() -> new IllegalArgumentException("El proveedor " + order.getSupplierId() + " no existe"));
     }
 
+        // ---------- D10: presupuesto en el pedido (HU-02 esc. 2) ----------
+
+    /**
+     * Hay que decidir si un borrador quedó fuera del presupuesto (FR-06) o si no llega al
+     * mínimo del proveedor y el presupuesto no alcanza para completarlo (alerta de C11).
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public boolean needsBudgetDecision(Long orderId) {
+        PurchaseOrder order = getOrder(orderId);
+        // Sin proveedor no se puede comprar: primero hay que asignárselo a sus productos.
+        if (order.getStatus() != OrderStatus.DRAFT || order.getSupplierId() == null) {
+            return false;
+        }
+        return order.isDeferredByBudget() || !openMoqAlerts(orderId).isEmpty();
+    }
+
+    /** "Continuar con el borrador": se compra igual. El borrador queda aprobado (PurchaseOrder). */
+    @Override
+    @Transactional
+    public PurchaseOrder continueDespiteBudget(Long orderId, Long adminUserId) {
+        PurchaseOrder order = getOrder(orderId);
+        supplierOf(order);
+        order.continueDespiteBudget(Instant.now(clock));
+        PurchaseOrder saved = orders.save(order);
+        audit.record(AuditAction.ORDER_APPROVED, "PurchaseOrder", orderId,
+                "Continuar con el borrador fuera del presupuesto o bajo el mínimo: "
+                        + saved.getLines().size() + " productos por $ " + saved.getTotalCost(), adminUserId);
+        resolveMoqAlerts(orderId);
+        return saved;
+    }
+
+    /** "Aplazar al siguiente periodo": sigue en borrador y el próximo análisis lo vuelve a evaluar. */
+    @Override
+    @Transactional
+    public PurchaseOrder deferToNextPeriod(Long orderId, Long adminUserId) {
+        PurchaseOrder order = getOrder(orderId);
+        order.deferByBudget();
+        PurchaseOrder saved = orders.save(order);
+        audit.record(AuditAction.ORDER_DEFERRED_BY_BUDGET, "PurchaseOrder", orderId,
+                "Aplazado por el administrador al siguiente periodo de pedidos", adminUserId);
+        resolveMoqAlerts(orderId);
+        return saved;
+    }
+
+    private List<Alert> openMoqAlerts(Long orderId) {
+        return alertRepository.findUnresolved().stream()
+                .filter(a -> a.getType() == AlertType.ORDER_BELOW_MOQ_NO_BUDGET)
+                .filter(a -> a.isAbout("PurchaseOrder", orderId))
+                .toList();
+    }
+
+    /** La decisión ya se tomó: la alerta del pedido sale del inicio. */
+    private void resolveMoqAlerts(Long orderId) {
+        for (Alert alert : openMoqAlerts(orderId)) {
+            alert.resolve();
+            alertRepository.save(alert);
+        }
+    }
     
 }

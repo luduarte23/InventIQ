@@ -38,4 +38,10 @@ public interface PurchasingService {
     List<PurchaseOrder> allOrders();
 
     PurchaseOrder closeOrder(Long orderId, Long adminUserId);
+
+    boolean needsBudgetDecision(Long orderId);
+
+    PurchaseOrder continueDespiteBudget(Long orderId, Long adminUserId);
+
+    PurchaseOrder deferToNextPeriod(Long orderId, Long adminUserId);
 }
