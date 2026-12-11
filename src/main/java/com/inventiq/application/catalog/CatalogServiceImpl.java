@@ -6,8 +6,11 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.inventiq.domain.model.Alert;
+import com.inventiq.domain.model.AlertType;
 import com.inventiq.domain.model.Product;
 import com.inventiq.domain.model.Supplier;
+import com.inventiq.domain.port.AlertRepository;
 import com.inventiq.domain.port.ProductRepository;
 import com.inventiq.domain.port.SupplierRepository;
 
@@ -20,10 +23,13 @@ public class CatalogServiceImpl implements CatalogService {
 
     private final ProductRepository products;
     private final SupplierRepository suppliers;
+    private final AlertRepository alerts;
 
-    public CatalogServiceImpl(ProductRepository products, SupplierRepository suppliers) {
+    public CatalogServiceImpl(ProductRepository products, SupplierRepository suppliers,
+                              AlertRepository alerts) {
         this.products = products;
         this.suppliers = suppliers;
+        this.alerts = alerts;
     }
 
     // ---------- Productos ----------
@@ -68,8 +74,23 @@ public class CatalogServiceImpl implements CatalogService {
         product.changePerishable(data.perishable());
         product.assignSupplier(data.supplierId());
         product.changeSafetyStock(data.safetyStock());
-        return products.save(product);
+        Product saved = products.save(product);
+        if (saved.hasSupplier()) {
+            resolveMissingSupplierAlerts(saved.getId());
+        }
+        return saved;
     }
+
+    /** D12: con proveedor asignado, la alerta "producto sin proveedor" ya está atendida. */
+    private void resolveMissingSupplierAlerts(Long productId) {
+        for (Alert alert : alerts.findUnresolved()) {
+            if (alert.getType() == AlertType.PRODUCT_WITHOUT_SUPPLIER && alert.isAbout("Product", productId)) {
+                alert.resolve();
+                alerts.save(alert);
+            }
+        }
+    }
+    
 
     @Override
     @Transactional

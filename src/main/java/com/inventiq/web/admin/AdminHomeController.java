@@ -25,7 +25,7 @@ public class AdminHomeController {
         return "admin/home";
     }
     
-    /** Botón "Resolver". Termina en redirect para que recargar la página no repita la acción. */
+    /** Botón "marcar resuelta". Termina en redirect para que recargar la página no repita la acción. */
     @PostMapping("/admin/alerts/{id}/resolve")
     public String resolve(@PathVariable Long id, RedirectAttributes redirect) {
         try {

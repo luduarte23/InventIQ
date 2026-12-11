@@ -92,3 +92,25 @@ tr.resaltada { background: #fff3cd; }
 .filtros .acciones { flex: 0 0 auto; align-items: center; }
 td.detalle { white-space: normal; min-width: 200px; }
 td.detalle p { margin: 6px 0 0 0; }
+
+/* Alertas accionables (D12): tarjetas y un enlace que se ve como botón. */
+a.boton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 4px;
+    background: #1f5fbf;
+    color: #ffffff;
+    text-decoration: none;
+}
+.alerta {
+    background: #ffffff;
+    border: 1px solid #d5d9e0;
+    border-left: 4px solid #d97706;
+    border-radius: 4px;
+    padding: 12px;
+    margin-top: 12px;
+}
+.alerta p { margin: 6px 0 0 0; }
+.alerta .acciones { margin-top: 10px; }

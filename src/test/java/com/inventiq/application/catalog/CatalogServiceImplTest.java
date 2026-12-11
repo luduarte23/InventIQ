@@ -1,25 +1,32 @@
 package com.inventiq.application.catalog;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
+import com.inventiq.domain.model.Alert;
+import com.inventiq.domain.model.AlertType;
 import com.inventiq.domain.model.Product;
 import com.inventiq.domain.model.Supplier;
+import com.inventiq.fakes.InMemoryAlertRepository;
 import com.inventiq.fakes.InMemoryProductRepository;
 import com.inventiq.fakes.InMemorySupplierRepository;
-import java.math.BigDecimal;
-import org.junit.jupiter.api.Test;
 
 /** Pruebas del catálogo con repositorios falsos: sin Spring ni base de datos. */
 class CatalogServiceImplTest {
 
     private final InMemoryProductRepository products = new InMemoryProductRepository();
     private final InMemorySupplierRepository suppliers = new InMemorySupplierRepository();
-    private final CatalogServiceImpl service = new CatalogServiceImpl(products, suppliers);
+    private final InMemoryAlertRepository alerts = new InMemoryAlertRepository();
+    private final CatalogServiceImpl service = new CatalogServiceImpl(products, suppliers, alerts);
 
     private final Supplier alpina = suppliers.add(
             new Supplier(1L, "Alpina", "+573005550001", 3, null, null, true));
@@ -84,6 +91,33 @@ class CatalogServiceImplTest {
         assertFalse(updated.isPerishable());
         assertNull(updated.getSupplierId());
         assertEquals(4, updated.getSafetyStock());
+    }
+
+        // ---------- D12: la alerta se cierra al resolver el problema ----------
+
+    @Test
+    void assigningASupplierResolvesThatProductsMissingSupplierAlert() {
+        Instant now = Instant.parse("2026-12-10T15:00:00Z");
+        Alert mine = alerts.save(Alert.raise(AlertType.PRODUCT_WITHOUT_SUPPLIER, "Leche sin proveedor",
+                "Product", 10L, now));
+        Alert other = alerts.save(Alert.raise(AlertType.PRODUCT_WITHOUT_SUPPLIER, "Otro sin proveedor",
+                "Product", 11L, now));
+        Alert lowStock = alerts.save(Alert.raise(AlertType.LOW_STOCK, "Queda poca leche", "Product", 10L, now));
+
+        service.updateProduct(10L, data("1001", 1L));
+
+        assertEquals(List.of(other, lowStock), alerts.findUnresolved());
+        assertTrue(mine.isResolved());
+    }
+
+    @Test
+    void savingAProductWithoutSupplierKeepsItsAlertOpen() {
+        Alert open = alerts.save(Alert.raise(AlertType.PRODUCT_WITHOUT_SUPPLIER, "Leche sin proveedor",
+                "Product", 10L, Instant.parse("2026-12-10T15:00:00Z")));
+
+        service.updateProduct(10L, data("1001", null));
+
+        assertFalse(open.isResolved());
     }
 
     @Test
