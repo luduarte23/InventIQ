@@ -133,6 +133,15 @@ public class PurchaseOrder {
         this.receivedAt = Objects.requireNonNull(now);
     }
 
+    /**
+     * "Continuar con el borrador": el administrador decide comprar aunque el
+     * pedido no llegue al mínimo o el presupuesto no alcance. DRAFT -> APPROVED, sin aplazamiento.
+     */
+    public void continueDespiteBudget(Instant now) {
+        approve(now);                   // valida que sea borrador y tenga líneas
+        this.deferredByBudget = false;
+    }
+
     /** DRAFT | APPROVED | SENT -> CANCELLED. */
     public void cancel() {
         if (status != OrderStatus.DRAFT && status != OrderStatus.APPROVED

@@ -168,6 +168,38 @@ class PurchaseOrderTest {
         assertFalse(order.isNeedsReview());
         assertFalse(order.isDeferredByBudget());
     }
+    
+    @Test
+    void onlyADraftCanBeDeferredOrBroughtBackIntoTheBudget() {
+        PurchaseOrder approved = approvedOrder();
+
+        assertThrows(IllegalStateException.class, approved::deferByBudget);
+        assertThrows(IllegalStateException.class, approved::clearBudgetDeferral);
+        assertFalse(approved.isDeferredByBudget());
+    }
+
+    // --- continuar con el borrador a pesar del presupuesto ---
+
+    @Test
+    void continuingADeferredDraftApprovesItAndClearsTheDeferral() {
+        PurchaseOrder order = draftWithOneLine();
+        order.deferByBudget();
+
+        order.continueDespiteBudget(APPROVED);
+
+        assertEquals(OrderStatus.APPROVED, order.getStatus());
+        assertEquals(APPROVED, order.getApprovedAt());
+        assertFalse(order.isDeferredByBudget());
+    }
+
+    @Test
+    void onlyADraftWithLinesCanContinueDespiteTheBudget() {
+        PurchaseOrder approved = approvedOrder();
+        PurchaseOrder empty = PurchaseOrder.draft(9L, CREATED);
+
+        assertThrows(IllegalStateException.class, () -> approved.continueDespiteBudget(SENT));
+        assertThrows(IllegalStateException.class, () -> empty.continueDespiteBudget(APPROVED));
+    }
 
     // --- Transiciones: DRAFT -> APPROVED -> SENT -> PARTIALLY_RECEIVED -> RECEIVED ---
 
