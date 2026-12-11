@@ -85,7 +85,7 @@ class OrderBudgetScreenTest {
     }
 
     @Test
-    void deferringKeepsTheDraftClosesTheAlertAndDoesNotRaiseItAgain() throws Exception {
+    void deferringKeepsTheDraftAndClosesTheAlert() throws Exception {
         mockMvc.perform(post("/orders/" + orderId + "/defer").with(realAdmin()).with(csrf()))
                 .andExpect(redirectedUrl("/orders/" + orderId));
 
@@ -96,7 +96,7 @@ class OrderBudgetScreenTest {
         mockMvc.perform(get("/orders/" + orderId).with(TestUsers.admin()))
                 .andExpect(content().string(containsString("Este pedido está aplazado")))
                 .andExpect(content().string(containsString("Continuar con el borrador")));
-        // Volver a abrir el pedido no crea otra alerta del mínimo.
+        // Este proveedor no pide mínimo: abrir el pedido de nuevo no crea otra alerta.
         assertTrue(alerts.findUnresolved().stream().noneMatch(a -> a.isAbout("PurchaseOrder", orderId)));
     }
 
