@@ -68,7 +68,7 @@ class AccessRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/replenishment", "/orders", "/receiving", "/stock", "/discounts", "/discounts/batches/1", "/settings", "/suppliers", "/products", "/admin", "/h2-console", "/ruta-que-no-existe"})
+    @ValueSource(strings = {"/replenishment", "/orders", "/receiving", "/stock", "/discounts", "/discounts/batches/1", "/settings", "/suppliers", "/products","/audit", "/admin", "/h2-console", "/ruta-que-no-existe"})
     void cashierIsForbiddenEverywhereElse(String url) throws Exception {
         mockMvc.perform(get(url).with(TestUsers.cashier()))
                 .andExpect(status().isForbidden());
@@ -176,6 +176,11 @@ class AccessRulesTest {
         mockMvc.perform(get("/suppliers").with(TestUsers.admin())).andExpect(status().isOk());
     }
     
+    @Test
+    void adminCanOpenTheAudit() throws Exception {
+        mockMvc.perform(get("/audit").with(TestUsers.admin())).andExpect(status().isOk());
+    }
+
     @Test
     void homeSendsTheAdminToTheAdminHome() throws Exception {
         mockMvc.perform(get("/").with(TestUsers.admin()))
