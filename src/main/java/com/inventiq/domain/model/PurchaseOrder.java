@@ -75,8 +75,20 @@ public class PurchaseOrder {
     public void markForReview() { this.needsReview = true; }
     public void clearReview()   { this.needsReview = false; }
 
-    public void deferByBudget()       { this.deferredByBudget = true; }
-    public void clearBudgetDeferral() { this.deferredByBudget = false; }
+    /**
+     * El presupuesto de la semana no alcanza para este pedido: queda para el siguiente periodo
+     *  Solo un borrador se puede aplazar.
+     */
+    public void deferByBudget() {
+        requireStatus(OrderStatus.DRAFT);
+        this.deferredByBudget = true;
+    }
+
+    /** El pedido vuelve a caber en el presupuesto. Solo en borrador. */
+    public void clearBudgetDeferral() {
+        requireStatus(OrderStatus.DRAFT);
+        this.deferredByBudget = false;
+    }
 
     // --- Transiciones (§4) ---
 
