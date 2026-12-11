@@ -443,5 +443,23 @@ public class PurchasingServiceImpl implements PurchasingService {
         }
         return saved;
     }
+
+        // ---------- borradores por aprobar en el inicio ----------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PendingDraft> pendingDrafts() {
+        List<PendingDraft> result = new ArrayList<>();
+        List<PurchaseOrder> drafts = new ArrayList<>(orders.findByStatus(OrderStatus.DRAFT));
+        drafts.sort(Comparator.comparing(PurchaseOrder::getCreatedAt));
+        for (PurchaseOrder draft : drafts) {
+            if (draft.getSupplierId() == null) {
+                continue;
+            }
+            result.add(new PendingDraft(draft.getId(), supplierOf(draft).getName(),
+                    draft.getLines().size(), draft.getTotalCost(), needsBudgetDecision(draft.getId())));
+        }
+        return result;
+    }
     
 }

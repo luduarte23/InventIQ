@@ -46,4 +46,6 @@ public interface PurchasingService {
     PurchaseOrder deferToNextPeriod(Long orderId, Long adminUserId);
 
     PurchaseOrder cancelOrder(Long orderId, Long adminUserId);
+
+    List<PendingDraft> pendingDrafts();
 }
