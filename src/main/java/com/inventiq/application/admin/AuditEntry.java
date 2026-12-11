@@ -50,6 +50,7 @@ public record AuditEntry(
             case DISCOUNT_APPLIED -> "Descuento aplicado";
             case ORDER_APPROVED -> "Pedido aprobado";
             case ORDER_RECEIVED -> "Pedido recibido";
+            case ORDER_CANCELLED -> "Pedido cancelado";
             case STOCK_ADJUSTED -> "Stock ajustado";
             case SETTINGS_CHANGED -> "Parámetros cambiados";
         };
