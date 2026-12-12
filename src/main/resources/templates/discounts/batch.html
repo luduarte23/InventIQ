@@ -19,7 +19,7 @@
         Ponle uno a mano o sigue sin descuento.
     </p>
     <p class="mensaje error" th:if="${batch.soldBelowCost()}"
-       th:text="${'Con este descuento el lote se vende por debajo de su costo ($ ' + batch.unitCost() + ').'}"></p>
+       th:text="${'Con este descuento el lote se vende por debajo de su costo (' + @formats.pesos(batch.unitCost()) + ').'}"></p>
 
     <div class="tabla-scroll">
         <table>
@@ -27,11 +27,11 @@
             <tr><th>Unidades que quedan</th><td th:text="${batch.unitsRemaining()}">15</td></tr>
             <tr><th>Unidades en riesgo</th>
                 <td th:text="${batch.hasHistory()} ? ${batch.unitsAtRisk()} : 'Sin historial'">5</td></tr>
-            <tr><th>Precio de lista</th><td th:text="${'$ ' + batch.listPrice()}">$ 4000.00</td></tr>
-            <tr><th>Costo del lote</th><td th:text="${'$ ' + batch.unitCost()}">$ 3000.00</td></tr>
+            <tr><th>Precio de lista</th><td th:text="${@formats.pesos(batch.listPrice())}">$ 4000.00</td></tr>
+            <tr><th>Costo del lote</th><td th:text="${@formats.pesos(batch.unitCost())}">$ 3000.00</td></tr>
             <tr><th>Descuento vigente</th>
                 <td th:text="${batch.discountText() + ' (' + batch.origin() + ')'}">5 % (Automático)</td></tr>
-            <tr><th>Precio con descuento</th><td th:text="${'$ ' + batch.priceWithDiscount()}">$ 3800.00</td></tr>
+            <tr><th>Precio con descuento</th><td th:text="${@formats.pesos(batch.priceWithDiscount())}">$ 3800.00</td></tr>
             <tr><th>Descuento que calcula el sistema</th><td th:text="${batch.automaticText()}">5 %</td></tr>
             </tbody>
         </table>

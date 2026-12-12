@@ -309,7 +309,7 @@ class PurchasingServiceImplTest {
         assertEquals(NOW, approved.getApprovedAt());
         AuditLog entry = onlyAuditEntry();
         assertEquals(AuditAction.ORDER_APPROVED, entry.action());
-        assertEquals("1 productos por $ 21000.00", entry.details());
+        assertEquals("1 productos por $ 21.000", entry.details());
     }
 
     @Test
@@ -330,7 +330,7 @@ class PurchasingServiceImplTest {
 
         assertEquals("Alpina", message.supplierName());
         assertEquals("Hola Alpina, este es el pedido #" + order.getId() + ":\n- 10 x Yogur de fresa\n"
-                + "Total: $ 21000.00\nGracias.", message.body());
+                + "Total: $ 21.000\nGracias.", message.body());
     }
 
     @Test

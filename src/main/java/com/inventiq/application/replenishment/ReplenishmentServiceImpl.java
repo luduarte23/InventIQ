@@ -1,5 +1,6 @@
 package com.inventiq.application.replenishment;
 
+import com.inventiq.application.Pesos;
 import com.inventiq.domain.model.AlertType;
 import com.inventiq.domain.model.AuditAction;
 import com.inventiq.domain.model.OrderStatus;
@@ -138,7 +139,7 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
         for (PurchaseOrder draft : changed) {
             PurchaseOrder order = orders.save(draft);
             audit.record(AuditAction.DRAFT_ORDER_CREATED, "PurchaseOrder", order.getId(),
-                    order.getLines().size() + " productos, total " + order.getTotalCost(), null);
+                    order.getLines().size() + " productos, total " + Pesos.format(order.getTotalCost()), null);
             saved.add(order);
         }
         return saved;
@@ -188,7 +189,7 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
                     + " no llega al mínimo y el presupuesto no alcanza", "PurchaseOrder", orderId);
         } else if (recordInAudit && !result.suggestions().isEmpty()) {
             audit.record(AuditAction.MOQ_SUGGESTION_MADE, "PurchaseOrder", orderId,
-                    result.suggestions().size() + " productos sugeridos por " + result.extraCost(), null);
+                    result.suggestions().size() + " productos sugeridos por " + Pesos.format(result.extraCost()), null);
         }
         return result.suggestions().stream().map(s -> new OrderLineSuggestion(s.productId(),
                 s.quantity(), s.lineCost(), "Se vende " + velocityById.get(s.productId()).toPlainString()
@@ -221,7 +222,7 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
             order.deferByBudget();
             orders.save(order);
             audit.record(AuditAction.ORDER_DEFERRED_BY_BUDGET, "PurchaseOrder", id,
-                    "No cabe en el presupuesto de " + availableBudget, null);
+                    "No cabe en el presupuesto de " + Pesos.format(availableBudget), null);
         }
         for (Long id : allocation.fundedOrderIds()) {
             PurchaseOrder order = findOrder(id);

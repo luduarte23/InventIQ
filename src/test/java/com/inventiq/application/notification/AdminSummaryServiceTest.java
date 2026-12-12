@@ -134,7 +134,7 @@ class AdminSummaryServiceTest {
         assertEquals(ADMIN, notifier.number);
         assertTrue(notifier.body.contains("reabastecimiento del 05/12/2026"), notifier.body);
         assertTrue(notifier.body.contains("Borradores creados o ampliados: 3"), notifier.body);
-        assertTrue(notifier.body.contains("entran 2 pedidos por $ 380000.00 y se aplazan 1"), notifier.body);
+        assertTrue(notifier.body.contains("entran 2 pedidos por $ 380.000 y se aplazan 1"), notifier.body);
     }
 
     @Test

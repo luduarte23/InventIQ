@@ -1,5 +1,6 @@
 package com.inventiq.web.replenishment;
 
+import com.inventiq.application.Pesos;
 import com.inventiq.application.replenishment.OrderLineSuggestion;
 import com.inventiq.application.replenishment.ReorderStatus;
 import com.inventiq.domain.model.PurchaseOrder;
@@ -22,7 +23,7 @@ public record DraftView(Long orderId, String supplier, List<String> lines, BigDe
         List<String> lines = order.getLines().stream()
                 .map(l -> l.getQuantityOrdered() + " x " + rows.get(l.getProductId()).name()).toList();
         List<String> suggestions = moq.stream().map(s -> s.suggestedQuantity() + " x "
-                + rows.get(s.productId()).name() + " por $ " + s.lineCost()).toList();
+                + rows.get(s.productId()).name() + " por " + Pesos.format(s.lineCost())).toList();
         return new DraftView(order.getId(), supplier, lines, order.getTotalCost(), suggestions, deferred);
     }
 }

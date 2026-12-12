@@ -88,7 +88,7 @@ class DiscountScreenTest {
         mockMvc.perform(get("/discounts/batches/" + batchId).with(realAdmin()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("12.5 % (Manual)")))
-                .andExpect(content().string(containsString("$ 3500.00")))
+                .andExpect(content().string(containsString("$ 3.500")))
                 .andExpect(content().string(containsString("Volver a automático")));
     }
 

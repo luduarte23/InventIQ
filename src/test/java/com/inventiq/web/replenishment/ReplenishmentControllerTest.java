@@ -44,7 +44,7 @@ class ReplenishmentControllerTest {
         DraftView draft = ((List<DraftView>) redirect.getFlashAttributes().get("drafts")).get(0);
         assertEquals("Alpina", draft.supplier());
         assertEquals(List.of("19 x Leche"), draft.lines());
-        assertEquals(List.of("21 x Avena por $ 50000"), draft.moqSuggestions());
+        assertEquals(List.of("21 x Avena por $ 50.000"), draft.moqSuggestions());
         // El servicio falso aplaza el pedido 7.
         assertEquals(true, draft.deferred());
     }

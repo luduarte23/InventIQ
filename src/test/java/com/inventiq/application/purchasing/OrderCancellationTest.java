@@ -81,7 +81,7 @@ class OrderCancellationTest {
         assertEquals(1, entries.size());
         assertEquals(AuditAction.ORDER_CANCELLED, entries.get(0).action());
         assertEquals(ADMIN, entries.get(0).actorUserId());
-        assertEquals("Cancelado en estado SENT: 1 productos por $ 21000.00", entries.get(0).details());
+        assertEquals("Cancelado en estado SENT: 1 productos por $ 21.000", entries.get(0).details());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.inventiq.application.notification;
 
+import com.inventiq.application.Pesos;
 import com.inventiq.application.pricing.DiscountApplied;
 import com.inventiq.application.replenishment.BudgetResult;
 import com.inventiq.application.replenishment.ReplenishmentSummary;
@@ -80,8 +81,8 @@ public class AdminSummaryService {
 
         String text = "InventIQ · reabastecimiento del " + DAY.format(day) + "\n"
                 + "- Borradores creados o ampliados: " + analysis.drafts().size() + ".\n"
-                + "- Presupuesto semanal: entran " + budget.fundedOrderIds().size() + " pedidos por $ "
-                + budget.totalFunded() + " y se aplazan " + budget.deferredOrderIds().size() + ".\n"
+                + "- Presupuesto semanal: entran " + budget.fundedOrderIds().size() + " pedidos por "
+                + Pesos.format(budget.totalFunded()) + " y se aplazan " + budget.deferredOrderIds().size() + ".\n"
                 + "Revísalos en Pedidos para aprobarlos.";
         return send(text, "el resumen de reabastecimiento");
     }

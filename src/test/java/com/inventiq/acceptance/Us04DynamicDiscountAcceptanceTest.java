@@ -48,10 +48,10 @@ class Us04DynamicDiscountAcceptanceTest {
         // y el cajero lo cobra y lo ve: 4.000 menos 5 % son 3.800
         store.scan(register, BARCODE_A, 2);
         String screen = store.salesScreen(register);
-        assertTrue(screen.contains("$ 4000.00"));
+        assertTrue(screen.contains("$ 4.000"));
         assertTrue(screen.contains("5 %"));
-        assertTrue(screen.contains("$ 3800.00"));
-        assertEquals("Venta registrada. Total: $ 7600.00", store.finishSale(register));
+        assertTrue(screen.contains("$ 3.800"));
+        assertEquals("Venta registrada. Total: $ 7.600", store.finishSale(register));
     }
 
     @Test
@@ -72,7 +72,7 @@ class Us04DynamicDiscountAcceptanceTest {
         store.decideDiscount(batchB, "25");
         assertFalse(store.adminHome().contains("El lote " + batchB + " de Producto B"));
         store.scan(register, BARCODE_B, 1);
-        assertEquals("Venta registrada. Total: $ 3000.00", store.finishSale(register));
+        assertEquals("Venta registrada. Total: $ 3.000", store.finishSale(register));
     }
 
     @Test
@@ -88,6 +88,6 @@ class Us04DynamicDiscountAcceptanceTest {
         // Entonces no se le vuelve a preguntar y se cobra el precio de lista
         assertFalse(store.adminHome().contains("El lote " + batchB + " de Producto B"));
         store.scan(register, BARCODE_B, 1);
-        assertEquals("Venta registrada. Total: $ 4000.00", store.finishSale(register));
+        assertEquals("Venta registrada. Total: $ 4.000", store.finishSale(register));
     }
 }

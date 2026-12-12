@@ -1,5 +1,6 @@
 package com.inventiq.application.purchasing;
 
+import com.inventiq.application.Pesos;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -317,7 +318,7 @@ public class PurchasingServiceImpl implements PurchasingService {
         order.approve(Instant.now(clock));
         PurchaseOrder saved = orders.save(order);
         audit.record(AuditAction.ORDER_APPROVED, "PurchaseOrder", orderId,
-                saved.getLines().size() + " productos por $ " + saved.getTotalCost(), adminUserId);
+                saved.getLines().size() + " productos por " + Pesos.format(saved.getTotalCost()), adminUserId);
         return saved;
     }
 
@@ -334,7 +335,7 @@ public class PurchasingServiceImpl implements PurchasingService {
                     .orElse("Producto " + line.getProductId());
             body.append("- ").append(line.getQuantityOrdered()).append(" x ").append(name).append("\n");
         }
-        body.append("Total: $ ").append(order.getTotalCost()).append("\nGracias.");
+        body.append("Total: ").append(Pesos.format(order.getTotalCost())).append("\nGracias.");
         return new SupplierMessage(orderId, supplier.getName(), body.toString());
     }
 
@@ -390,7 +391,7 @@ public class PurchasingServiceImpl implements PurchasingService {
         PurchaseOrder saved = orders.save(order);
         audit.record(AuditAction.ORDER_APPROVED, "PurchaseOrder", orderId,
                 "Continuar con el borrador fuera del presupuesto o bajo el mínimo: "
-                        + saved.getLines().size() + " productos por $ " + saved.getTotalCost(), adminUserId);
+                        + saved.getLines().size() + " productos por " + Pesos.format(saved.getTotalCost()), adminUserId);
         resolveMoqAlerts(orderId);
         return saved;
     }
@@ -434,7 +435,7 @@ public class PurchasingServiceImpl implements PurchasingService {
         PurchaseOrder saved = orders.save(order);
         audit.record(AuditAction.ORDER_CANCELLED, "PurchaseOrder", orderId,
                 "Cancelado en estado " + before + ": " + saved.getLines().size()
-                        + " productos por $ " + saved.getTotalCost(), adminUserId);
+                        + " productos por " + Pesos.format(saved.getTotalCost()), adminUserId);
         for (Alert alert : alertRepository.findUnresolved()) {
             if (alert.isAbout("PurchaseOrder", orderId)) {
                 alert.resolve();

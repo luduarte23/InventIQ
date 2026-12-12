@@ -1,5 +1,6 @@
 package com.inventiq.application.replenishment;
 
+import com.inventiq.application.Pesos;
 import com.inventiq.domain.model.PurchaseOrder;
 import java.util.List;
 
@@ -22,7 +23,7 @@ public record ReplenishmentSummary(int updatedReorderPoints, List<PurchaseOrder>
     public String describe() {
         return updatedReorderPoints + " puntos de reorden actualizados, " + drafts.size()
                 + " borradores creados o ampliados. Presupuesto: entran "
-                + budget.fundedOrderIds().size() + " pedidos por $ " + budget.totalFunded()
+                + budget.fundedOrderIds().size() + " pedidos por " + Pesos.format(budget.totalFunded())
                 + " y se aplazan " + budget.deferredOrderIds().size() + ".";
     }
 }
