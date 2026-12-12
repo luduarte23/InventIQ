@@ -16,8 +16,7 @@ import org.springframework.stereotype.Component;
  * y luego envía el resumen al administrador (A16). No tiene lógica propia: es el mismo método
  * que usa el botón "Revisar ahora" (acuerdos §7).
  *
- * La otra mitad de A14, el análisis de reabastecimiento, va en su propia tarea cuando exista
- * runReplenishmentAnalysis() (C13).
+ * La otra mitad de A14, el análisis de reabastecimiento, es ReplenishmentAnalysisJob (06:10).
  */
 @Component
 public class ExpiryReviewJob {

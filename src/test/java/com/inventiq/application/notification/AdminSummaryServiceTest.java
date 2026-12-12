@@ -6,9 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.inventiq.application.pricing.DiscountApplied;
+import com.inventiq.application.replenishment.BudgetResult;
+import com.inventiq.application.replenishment.ReplenishmentSummary;
 import com.inventiq.application.purchasing.DatabaseAlertService;
 import com.inventiq.domain.model.Alert;
 import com.inventiq.domain.model.AlertType;
+import com.inventiq.domain.model.PurchaseOrder;
 import com.inventiq.domain.model.Settings;
 import com.inventiq.domain.port.MessageNotifier;
 import com.inventiq.domain.port.NotificationResult;
@@ -22,7 +25,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** El resumen diario al administrador (A16), sin Spring ni base de datos. */
+/** Los resúmenes diarios al administrador (A16), sin Spring ni base de datos. */
 class AdminSummaryServiceTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 12, 5);
@@ -110,5 +113,47 @@ class AdminSummaryServiceTest {
                 .filter(alert -> alert.getType() == AlertType.NOTIFICATION_FAILED)
                 .count();
         assertEquals(1, failures);
+    }
+
+    // ---------- Resumen de reabastecimiento (A16, parte 2) ----------
+
+    private static ReplenishmentSummary analysis(int newDrafts, int funded, int deferred, String totalFunded) {
+        List<PurchaseOrder> drafts = java.util.stream.IntStream.range(0, newDrafts)
+                .mapToObj(i -> PurchaseOrder.draft((long) i + 1, Instant.parse("2026-12-12T11:10:00Z")))
+                .toList();
+        List<Long> fundedIds = java.util.stream.LongStream.rangeClosed(1, funded).boxed().toList();
+        List<Long> deferredIds = java.util.stream.LongStream.rangeClosed(100, 99L + deferred).boxed().toList();
+        return new ReplenishmentSummary(4, drafts, new BudgetResult(fundedIds, deferredIds, new BigDecimal(totalFunded)));
+    }
+
+    @Test
+    void sendsTheReplenishmentSummaryWithDraftsAndBudget() {
+        boolean sent = summary.sendReplenishmentSummary(DAY, analysis(3, 2, 1, "380000.00"));
+
+        assertTrue(sent);
+        assertEquals(ADMIN, notifier.number);
+        assertTrue(notifier.body.contains("reabastecimiento del 05/12/2026"), notifier.body);
+        assertTrue(notifier.body.contains("Borradores creados o ampliados: 3"), notifier.body);
+        assertTrue(notifier.body.contains("entran 2 pedidos por $ 380000.00 y se aplazan 1"), notifier.body);
+    }
+
+    @Test
+    void withoutNewDraftsTheReplenishmentSummaryIsNotSent() {
+        boolean sent = summary.sendReplenishmentSummary(DAY, analysis(0, 2, 1, "380000.00"));
+
+        assertFalse(sent);
+        assertNull(notifier.body);
+    }
+
+    @Test
+    void aFailedReplenishmentSummaryBecomesAnAlert() {
+        notifier.fail = true;
+
+        assertFalse(summary.sendReplenishmentSummary(DAY, analysis(1, 1, 0, "90000.00")));
+
+        List<Alert> open = alertRepository.findUnresolved();
+        assertEquals(1, open.size());
+        assertEquals(AlertType.NOTIFICATION_FAILED, open.get(0).getType());
+        assertTrue(open.get(0).getMessage().contains("reabastecimiento"), open.get(0).getMessage());
     }
 }
