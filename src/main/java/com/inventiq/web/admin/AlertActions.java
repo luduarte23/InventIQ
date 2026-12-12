@@ -20,6 +20,14 @@ public class AlertActions {
     }
 
     /** Sin default: si alguien agrega un tipo de alerta, esto no compila hasta darle nombre. */
+    /** Color de la tarjeta y de su etiqueta: rojo si hay plata o mercancía en riesgo, ámbar si no. */
+    public String tone(AlertType type) {
+        return switch (type) {
+            case EXPIRING_WITHOUT_SALES_HISTORY, NOTIFICATION_FAILED -> "rojo";
+            default -> "ambar";
+        };
+    }
+
     public String label(AlertType type) {
         return switch (type) {
             case PRODUCT_WITHOUT_SUPPLIER -> "Producto sin proveedor";

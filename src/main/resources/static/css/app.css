@@ -1,122 +1,708 @@
-/* Estilos compartidos de InventIQ (D1). Se escriben primero para móvil (360 px)
-   y una sola media query agranda el diseño en pantallas anchas. */
+/* ==========================================================================
+   InventIQ · Tema Focus / Mono Bootstrap Admin
+   Mobile-first (>= 360px) con sidebar colapsable y acordeón en escritorio
+   ========================================================================== */
+
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("../fonts/inter-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+    --bg-body: #f1f5f9;
+    --bg-card: #ffffff;
+    --bg-sidebar: #1e293b;
+    --bg-sidebar-hover: #334155;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+    --sidebar-width: 255px;
+    --topbar-height: 56px;
+}
 
 * { box-sizing: border-box; }
 
 body {
     margin: 0;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 16px;
-    color: #1f2933;
-    background: #f2f4f7;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--text-main);
+    background: var(--bg-body);
+    overflow-x: hidden;
 }
 
-/* ---------- Barra superior con el menú ---------- */
-.barra {
+/* ---------- 1. CABECERA MÓVIL (< 992px): 100% opaca y fija arriba ---------- */
+.topbar-pc { display: none; }
+
+.topbar-movil {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
     display: flex;
-    flex-wrap: wrap;          /* en 360 px los enlaces bajan a una segunda línea */
     align-items: center;
-    gap: 8px 16px;
-    padding: 10px 16px;
-    background: #1f5fbf;
-    color: #ffffff;
-}
-.barra .marca { font-weight: bold; font-size: 18px; }
-.barra nav { display: flex; flex-wrap: wrap; gap: 4px 14px; flex: 1; }
-.barra nav a { color: #ffffff; text-decoration: none; padding: 6px 0; }
-.barra nav a:hover { text-decoration: underline; }
-.barra .usuario { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.barra .usuario button { background: #ffffff; color: #1f5fbf; padding: 6px 10px; }
-
-/* ---------- Contenido ---------- */
-.contenido { padding: 16px; max-width: 1100px; margin: 0 auto; }
-h1 { font-size: 24px; margin: 0 0 12px 0; }
-
-/* ---------- Formularios y botones ---------- */
-label { display: block; margin-top: 12px; font-weight: bold; }
-input, select {
-    width: 100%;
-    padding: 9px;
-    margin-top: 4px;
-    font-size: 16px;          /* 16 px evita que el celular haga zoom al escribir */
-    border: 1px solid #b8bec9;
-    border-radius: 4px;
-}
-button {
-    min-height: 44px;
-    padding: 10px 16px;
-    font-size: 16px;
-    border: none;
-    border-radius: 4px;
-    background: #1f5fbf;
-    color: #ffffff;
-    cursor: pointer;
-}
-button.secundario { background: #e4e7eb; color: #1f2933; }
-.acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-
-/* ---------- Mensajes ---------- */
-.mensaje { padding: 10px; border-radius: 4px; margin: 8px 0; }
-.error { background: #fde8e8; color: #9b1c1c; }
-.aviso { background: #e6f4ea; color: #1e6b34; }
-
-/* ---------- Tablas: en pantallas angostas se desplazan de lado ---------- */
-.tabla-scroll { overflow-x: auto; margin-top: 12px; }
-table { width: 100%; border-collapse: collapse; background: #ffffff; }
-th, td { padding: 8px; border: 1px solid #d5d9e0; text-align: left; white-space: nowrap; }
-th { background: #e9edf3; }
-tr.resaltada { background: #fff3cd; }
-
-/* ---------- Caja del login ---------- */
-.caja {
-    max-width: 360px;
-    margin: 40px auto;
-    padding: 24px;
+    justify-content: space-between;
+    gap: 8px;
+    height: var(--topbar-height);
+    padding: 0 14px;
     background: #ffffff;
-    border: 1px solid #d5d9e0;
-    border-radius: 8px;
-}
-.caja button { width: 100%; margin-top: 20px; }
-
-/* ---------- Pantallas anchas (tablet y PC) ---------- */
-@media (min-width: 768px) {
-    .contenido { padding: 24px; }
-    h1 { font-size: 28px; }
-    .formulario-linea { display: flex; gap: 12px; align-items: flex-end; }
-    .formulario-linea label { flex: 1; }
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
-/* Auditoría (D9): filtros en fila y detalle que sí parte las líneas. */
-.filtros { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: flex-end; }
-.filtros > div { flex: 1 1 200px; }
-.filtros .acciones { flex: 0 0 auto; align-items: center; }
-td.detalle { white-space: normal; min-width: 200px; }
-td.detalle p { margin: 6px 0 0 0; }
-
-/* Alertas accionables (D12): tarjetas y un enlace que se ve como botón. */
-a.boton {
+.marca {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 4px;
-    background: #1f5fbf;
-    color: #ffffff;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--text-main);
     text-decoration: none;
 }
-.alerta {
+
+.marca-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.topbar-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-icono {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--text-main);
+    text-decoration: none;
+}
+
+.btn-salir {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    background: #fee2e2;
+    color: #991b1b;
+}
+.btn-salir:hover { background: #fecaca; }
+
+/* ---------- 2. SIDEBAR OSCURO CON CATEGORÍAS ACORDEÓN ---------- */
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: calc(-1 * var(--sidebar-width) - 16px);
+    bottom: 0;
+    width: var(--sidebar-width);
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-sidebar);
+    color: #f8fafc;
+    padding: 16px 12px;
+    overflow-y: auto;
+    transition: left 0.22s ease, transform 0.22s ease;
+}
+
+body.menu-abierto .sidebar { left: 0; }
+
+.backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    background: rgba(15, 23, 42, 0.52);
+}
+body.menu-abierto .backdrop { display: block; }
+
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 14px 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid #334155;
+}
+.sidebar-header .marca { color: #ffffff; }
+.sidebar-header small {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #334155;
+    color: #cbd5e1;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+}
+
+.nav-grupo {
+    border-radius: 8px;
+}
+
+.cat-toggle {
+    width: 100%;
+    min-height: 36px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-radius: 6px;
+}
+.cat-toggle:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #e2e8f0;
+}
+.cat-toggle::after { content: "▾"; font-size: 12px; transition: transform 0.2s ease; }
+.nav-grupo:not(.open) .cat-toggle::after { transform: rotate(-90deg); }
+
+.cat-links {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 2px;
+    overflow: hidden;
+}
+.nav-grupo:not(.open) .cat-links {
+    display: none;
+}
+
+.cat-links a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.cat-links a:hover {
+    background: var(--bg-sidebar-hover);
+    color: #ffffff;
+}
+.cat-links a.activo {
+    background: var(--primary);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.sidebar-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.sidebar-user {
+    font-size: 13px;
+    color: #94a3b8;
+    padding: 0 6px;
+}
+.btn-salir-full {
+    width: 100%;
+    min-height: 40px;
+    background: #334155;
+    color: #f8fafc;
+    font-size: 13px;
+}
+.btn-salir-full:hover { background: #475569; }
+
+/* ---------- 3. BARRA INFERIOR MÓVIL (< 992px): Opaca, fija y con "Más" ---------- */
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    height: 62px;
     background: #ffffff;
-    border: 1px solid #d5d9e0;
-    border-left: 4px solid #d97706;
-    border-radius: 4px;
-    padding: 12px;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+}
+
+.bottom-nav a,
+.bottom-nav button {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    background: transparent;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 0;
+}
+.bottom-nav a.activo,
+.bottom-nav button:hover {
+    color: var(--primary);
+    background: transparent;
+}
+
+/* ---------- 4. CONTENIDO PRINCIPAL (100% ancho en 360px, sin superposiciones) ---------- */
+.contenido {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 16px 14px 86px 14px; /* Espacio inferior para la barra móvil */
+    position: relative;
+    z-index: 1;
+}
+
+h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 12px 0;
+    color: #0f172a;
+    word-break: break-word;
+}
+h2 {
+    font-size: 17px;
+    font-weight: 700;
+    margin: 22px 0 10px 0;
+    color: #1e293b;
+}
+p { margin: 0 0 10px 0; }
+
+/* ---------- 5. FORMULARIOS, BOTONES Y ENLACES-BOTÓN ---------- */
+label {
+    display: block;
+    margin-top: 12px;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+input, select {
+    width: 100%;
+    padding: 9px 11px;
+    margin-top: 4px;
+    font-size: 16px; /* Evita auto-zoom en iOS/Android */
+    color: var(--text-main);
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+input:focus, select:focus {
+    outline: 2px solid rgba(79, 70, 229, 0.25);
+    border-color: var(--primary);
+}
+
+button, a.boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    background: var(--primary);
+    color: #ffffff;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+button:hover, a.boton:hover { background: var(--primary-hover); }
+
+button.secundario {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+button.secundario:hover { background: #cbd5e1; }
+
+button.peligro {
+    background: #dc2626;
+    color: #ffffff;
+}
+button.peligro:hover { background: #b91c1c; }
+
+.acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+/* ---------- 6. MENSAJES Y TARJETAS DE ALERTA (D12) ---------- */
+.mensaje {
+    padding: 11px 14px;
+    border-radius: 8px;
+    margin: 10px 0;
+    font-size: 14px;
+    border: 1px solid transparent;
+}
+.error {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+.aviso {
+    background: #f0fdf4;
+    color: #166534;
+    border-color: #bbf7d0;
+}
+
+.alerta {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 4px solid #f59e0b;
+    border-radius: 10px;
+    padding: 14px;
+    margin-top: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.alerta strong {
+    display: block;
+    font-size: 15px;
+    color: #0f172a;
+}
+.alerta p {
+    margin: 6px 0 0 0;
+    color: #475569;
+    font-size: 14px;
+}
+.alerta .acciones {
     margin-top: 12px;
 }
-.alerta p { margin: 6px 0 0 0; }
-.alerta .acciones { margin-top: 10px; }
 
-button.peligro { background: #b42318; }
+/* ---------- 7. TABLAS RESPONSIVAS Y AUDITORÍA (D9 / D13) ---------- */
+.tabla-scroll {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
 
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--bg-card);
+}
 
-/* Borradores por aprobar en el inicio, el pedido parte la línea para que quepa a 360 px. */
-td.pedido { white-space: normal; min-width: 110px; }
+th, td {
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+    font-size: 14px;
+}
+th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+tbody tr:last-child td { border-bottom: none; }
+tr.resaltada { background: #fef9c3; }
+
+/* Borradores en /admin (D13) */
+td.pedido {
+    white-space: normal;
+    min-width: 115px;
+}
+td.pedido a {
+    font-weight: 700;
+    color: var(--primary);
+    text-decoration: none;
+}
+td.pedido small { color: var(--text-muted); }
+
+/* Filtros y detalle de auditoría (D9) */
+.filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: flex-end;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+}
+.filtros > div { flex: 1 1 100%; }
+.filtros .acciones { flex: 1 1 100%; margin-top: 8px; }
+
+td.detalle {
+    white-space: normal;
+    min-width: 210px;
+}
+td.detalle p { margin: 6px 0 0 0; color: #334155; }
+td.detalle summary { cursor: pointer; color: var(--primary); font-weight: 500; }
+
+/* ---------- 8. PANTALLA DE LOGIN ---------- */
+.caja {
+    width: calc(100% - 28px);
+    max-width: 380px;
+    margin: 44px auto;
+    padding: 26px 22px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+.caja h1 { margin-bottom: 4px; }
+.caja button { width: 100%; margin-top: 20px; }
+
+/* ---------- 9. TABLET (>= 768px) ---------- */
+@media (min-width: 768px) {
+    .contenido { padding: 22px 24px 86px 24px; }
+    h1 { font-size: 25px; }
+    .formulario-linea { display: flex; gap: 12px; align-items: flex-end; }
+    .formulario-linea label { flex: 1; }
+    .filtros > div { flex: 1 1 200px; }
+    .filtros .acciones { flex: 0 0 auto; margin-top: 0; }
+}
+
+/* ---------- 10. ESCRITORIO / PC (>= 992px): Sidebar colapsable + Topbar ---------- */
+@media (min-width: 992px) {
+    .topbar-movil,
+    .bottom-nav,
+    .backdrop {
+        display: none !important;
+    }
+
+    .sidebar {
+        left: 0;
+        z-index: 200;
+    }
+
+    body.sidebar-colapsada .sidebar {
+        left: calc(-1 * var(--sidebar-width));
+    }
+
+    .topbar-pc {
+        position: sticky;
+        top: 0;
+        z-index: 150;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: var(--topbar-height);
+        padding: 0 28px;
+        margin-left: var(--sidebar-width);
+        background: #ffffff;
+        border-bottom: 1px solid var(--border);
+        transition: margin-left 0.22s ease;
+    }
+
+    body.sidebar-colapsada .topbar-pc {
+        margin-left: 0;
+    }
+
+    .topbar-pc-izq {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .btn-toggle-sidebar {
+        min-width: 38px;
+        min-height: 38px;
+        padding: 0 8px;
+        background: #f8fafc;
+        color: var(--text-main);
+        border: 1px solid var(--border);
+    }
+    .btn-toggle-sidebar:hover { background: #e2e8f0; }
+
+    .topbar-subtitulo {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+    .usuario {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+    }
+    .usuario-chip {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #eef2ff;
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    .contenido {
+        margin-left: var(--sidebar-width);
+        width: calc(100% - var(--sidebar-width));
+        max-width: 1240px;
+        padding: 26px 32px 40px 32px;
+        transition: margin-left 0.22s ease, width 0.22s ease;
+    }
+
+    body.sidebar-colapsada .contenido {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+/* ==========================================================================
+   11. Piezas del estilo del prototipo: encabezado, indicadores, tarjetas, etiquetas
+   ========================================================================== */
+.cat-links a .contador { margin-left: auto; }
+.contador {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 6px;
+    border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1;
+}
+.contador.rojo { background: #dc2626; color: #fff; }
+.contador.amarillo { background: #fbbf24; color: #1e293b; }
+.btn-icono .contador { position: absolute; top: -6px; right: -6px; }
+
+/* Encabezado de cada pantalla: título, subtítulo y, a la derecha, un dato corto. */
+.encabezado {
+    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+    gap: 8px 16px; margin-bottom: 16px;
+}
+.encabezado h1 { margin: 0; }
+.encabezado .subtitulo { margin: 2px 0 0 0; color: var(--text-muted); font-size: 14px; }
+.chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-card); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+
+/* Indicadores (KPI): 2 por fila en móvil, 4 en escritorio. */
+.indicadores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.indicador {
+    display: flex; flex-direction: column; gap: 6px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+}
+.indicador .rotulo { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
+.indicador .rotulo .icono { padding: 6px; width: 30px; height: 30px; border-radius: 8px; flex: none; }
+.indicador strong { font-size: 19px; font-weight: 700; color: #0f172a; }
+.tono-indigo .icono { background: #eef2ff; color: var(--primary); }
+.tono-ambar .icono { background: #fef3c7; color: #b45309; }
+.tono-rojo .icono { background: #fee2e2; color: #dc2626; }
+.tono-verde .icono { background: #dcfce7; color: #15803d; }
+
+/* Tarjeta: caja blanca con cabecera (título, subtítulo y contador) y cuerpo. */
+.tarjeta {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); margin-bottom: 16px; overflow: hidden;
+}
+.tarjeta-cabecera {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+}
+.tarjeta-cabecera h2 { margin: 0; font-size: 16px; }
+.tarjeta-cabecera .subtitulo { margin: 2px 0 0 0; color: var(--text-muted); font-size: 13px; }
+.tarjeta-cuerpo { padding: 14px 16px; }
+.tarjeta .tabla-scroll { margin: 0; border: none; border-radius: 0; box-shadow: none; }
+.tarjeta .alerta:first-child { margin-top: 0; }
+
+/* Etiquetas de estado y de tipo de alerta. */
+.etiqueta {
+    display: inline-block; padding: 3px 8px; border-radius: 6px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+    background: #e2e8f0; color: #334155;
+}
+.etiqueta.indigo { background: #eef2ff; color: var(--primary); }
+.etiqueta.ambar { background: #fde68a; color: #78350f; }
+.etiqueta.rojo { background: #dc2626; color: #fff; }
+.etiqueta.verde { background: #dcfce7; color: #166534; }
+.etiqueta.gris { background: #64748b; color: #fff; }
+.alerta .etiqueta { margin-bottom: 6px; }
+.alerta.rojo { border-left-color: #dc2626; }
+
+/* Botones de color: aprobar en verde, decidir en amarillo, contorno para lo secundario. */
+button.exito { background: #15803d; }
+button.exito:hover { background: #166534; }
+a.boton.atencion { background: #fbbf24; color: #1e293b; }
+a.boton.atencion:hover { background: #f59e0b; }
+button.contorno, a.boton.contorno { background: #fff; color: #475569; border: 1px solid #cbd5e1; }
+button.contorno:hover, a.boton.contorno:hover { background: #f8fafc; }
+td.dinero { font-weight: 700; }
+td.pedido small, .nota { color: var(--text-muted); font-size: 12px; }
+
+/* Inicio: columna principal y panel lateral de accesos rápidos y presupuesto. */
+.inicio-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.accesos { display: flex; flex-direction: column; gap: 8px; }
+.accesos a.boton { justify-content: flex-start; gap: 10px; width: 100%; }
+.accesos a.boton.contorno { color: #1e293b; }
+.accesos a.boton.verde { background: #10b981; }
+.accesos a.boton.verde:hover { background: #059669; }
+.presupuesto .fila { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
+.presupuesto .fila span:last-child { color: var(--primary); }
+.barra-progreso { height: 8px; border-radius: 999px; background: #e2e8f0; margin: 8px 0 6px 0; overflow: hidden; }
+.barra-progreso > span { display: block; height: 100%; background: var(--primary); }
+
+@media (min-width: 768px) {
+    .indicadores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .indicador strong { font-size: 21px; }
+}
+@media (min-width: 1200px) {
+    .inicio-grid { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
+}
+
+/* Formularios de una pantalla (productos, proveedores, parámetros) dentro de una tarjeta. */
+.formulario { padding: 4px 16px 16px 16px; max-width: 680px; }
+.formulario-linea {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 4px 16px 16px 16px; margin-bottom: 16px;
+}
+.formulario-linea button { margin-top: 12px; }
+/* Ajuste de un lote dentro de la tabla de stock: cantidad, motivo y botón en una fila. */
+form.ajuste { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 260px; }
+form.ajuste input[type="number"] { width: 90px; margin: 0; }
+form.ajuste input[type="text"] { flex: 1 1 140px; margin: 0; }
+h2.total { font-size: 22px; color: #0f172a; }
+.caja .marca { font-size: 22px; }
+.encabezado .acciones { margin-top: 0; }
+@media (min-width: 768px) {
+    .formulario-linea button { margin-top: 0; }
+}
+/* Botones dentro de una celda: en una sola fila y sin margen extra. */
+td .acciones { margin-top: 0; flex-wrap: nowrap; }
+td .acciones button, td .acciones a.boton { min-height: 38px; padding: 6px 12px; }
