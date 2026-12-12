@@ -77,4 +77,11 @@ class AlertActionsTest {
             assertFalse(actions.label(type).contains("_"), type + " no tiene nombre");
         }
     }
+
+    @Test
+    void expiringBatchesAndFailedMessagesAreRedTheRestAmber() {
+        assertEquals("rojo", actions.tone(AlertType.EXPIRING_WITHOUT_SALES_HISTORY));
+        assertEquals("rojo", actions.tone(AlertType.NOTIFICATION_FAILED));
+        assertEquals("ambar", actions.tone(AlertType.LOW_STOCK));
+    }
 }

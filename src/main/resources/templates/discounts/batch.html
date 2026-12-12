@@ -5,9 +5,13 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1 th:text="${batch.productName()}">Bocadillo de guayaba</h1>
-    <p th:text="${'Lote ' + batch.batchId() + ' · código ' + batch.barcode() + ' · vence el '
+    <div class="encabezado">
+        <div>
+            <h1 th:text="${batch.productName()}">Bocadillo de guayaba</h1>
+            <p class="subtitulo" th:text="${'Lote ' + batch.batchId() + ' · código ' + batch.barcode() + ' · vence el '
                   + #temporals.format(batch.expirationDate(), 'dd/MM/yyyy') + ' (en ' + batch.daysToExpire() + ' días)'}"></p>
+        </div>
+    </div>
 
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
     <p class="mensaje error" th:if="${batch.needsDecision()}">
@@ -44,15 +48,15 @@
     <div class="acciones">
         <form method="post" th:action="@{/discounts/batches/{id}(id=${batch.batchId()})}">
             <input type="hidden" name="percent" value="0">
-            <button type="submit" class="secundario">Seguir sin descuento</button>
+            <button type="submit" class="contorno">Seguir sin descuento</button>
         </form>
         <form method="post" th:action="@{/discounts/batches/{id}/automatic(id=${batch.batchId()})}"
               th:if="${batch.manual()}">
-            <button type="submit" class="secundario">Volver a automático</button>
+            <button type="submit" class="contorno">Volver a automático</button>
         </form>
     </div>
 
-    <p><a th:href="@{/discounts}">Volver a vencimientos</a></p>
+    <p><a class="boton contorno" th:href="@{/discounts}">Volver a vencimientos</a></p>
 </main>
 </body>
 </html>

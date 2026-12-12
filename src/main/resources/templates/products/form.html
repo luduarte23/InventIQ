@@ -5,11 +5,16 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1 th:text="${productId == null} ? 'Nuevo producto' : 'Editar producto'">Nuevo producto</h1>
+    <div class="encabezado">
+        <div>
+            <h1 th:text="${productId == null} ? 'Nuevo producto' : 'Editar producto'">Nuevo producto</h1>
+            <p class="subtitulo">Los cambios se ven de inmediato en ventas y reabastecimiento</p>
+        </div>
+    </div>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
 
     <!-- Si productId es null se crea (POST /products); si no, se edita (POST /products/{id}). -->
-    <form method="post" th:object="${form}"
+    <form method="post" class="tarjeta formulario" th:object="${form}"
           th:action="${productId == null} ? @{/products} : @{/products/{id}(id=${productId})}">
         <label>Código de barras <input type="text" th:field="*{barcode}" required></label>
         <label>Nombre <input type="text" th:field="*{name}" required></label>
@@ -26,7 +31,7 @@
 
         <div class="acciones">
             <button type="submit">Guardar</button>
-            <a th:href="@{/products}">Cancelar</a>
+            <a class="boton contorno" th:href="@{/products}">Cancelar</a>
         </div>
     </form>
 </main>

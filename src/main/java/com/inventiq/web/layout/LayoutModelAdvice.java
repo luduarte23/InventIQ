@@ -4,6 +4,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
+import com.inventiq.application.admin.AdminDashboard;
+import com.inventiq.application.admin.AdminDashboardService;
 import com.inventiq.application.security.AuthenticatedUser;
 import com.inventiq.domain.model.Role;
 
@@ -14,6 +16,18 @@ import com.inventiq.domain.model.Role;
  */
 @ControllerAdvice
 public class LayoutModelAdvice {
+
+    private final AdminDashboardService dashboard;
+
+    public LayoutModelAdvice(AdminDashboardService dashboard) {
+        this.dashboard = dashboard;
+    }
+
+    /** Contadores del menú (alertas y borradores). Solo para el administrador; si no, null. */
+    @ModelAttribute("panel")
+    public AdminDashboard panel(@AuthenticationPrincipal AuthenticatedUser user) {
+        return isAdmin(user) ? dashboard.dashboard() : null;
+    }
 
     /** Nombre del usuario con sesión, o null en el login. */
     @ModelAttribute("username")

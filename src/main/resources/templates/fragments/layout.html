@@ -1,46 +1,164 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <!--
-  Piezas compartidas por todas las pantallas (D1). Este archivo no se muestra solo:
-  cada plantilla toma de aquí lo que necesita con th:replace.
+  Piezas compartidas por todas las pantallas (D1). Cada plantilla toma de aquí lo que
+  necesita con th:replace: head(titulo), barra e icono(nombre).
 -->
-
-<!-- 1. Cabecera común: charset, viewport (responsive), título y la hoja de estilos. -->
 <head th:fragment="head(titulo)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${titulo + ' · InventIQ'}">InventIQ</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-
 <body>
 
-<!-- 2. Barra superior con el menú según el rol, el usuario y el botón de cerrar sesión.
-        isAdmin y username los pone LayoutModelAdvice en el modelo de todas las páginas. -->
-<header class="barra" th:fragment="barra">
-    <span class="marca">InventIQ</span>
+<!-- Iconos (trazos de 24x24). Uso: <svg th:replace="~{fragments/layout :: icono('caja')}"></svg> -->
+<svg th:fragment="icono(nombre)" class="icono" width="18" height="18" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <th:block th:switch="${nombre}">
+        <path th:case="'inicio'" d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10"/>
+        <path th:case="'venta'" d="M3 3h2l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6 M9 21a1 1 0 1 0 0-.01 M19 21a1 1 0 1 0 0-.01"/>
+        <path th:case="'caja'" d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z M3.3 7L12 12l8.7-5 M12 22V12"/>
+        <path th:case="'grafica'" d="M3 3v18h18 M7 14l4-4 4 4 5-6"/>
+        <path th:case="'pedido'" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8"/>
+        <path th:case="'camion'" d="M1 3h15v13H1z M16 8h4l3 3v5h-7z M5.5 21a2.5 2.5 0 1 0 0-.01 M18.5 21a2.5 2.5 0 1 0 0-.01"/>
+        <path th:case="'etiqueta'" d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z M7 7h.01"/>
+        <path th:case="'producto'" d="M20 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
+        <path th:case="'proveedor'" d="M3 21h18 M5 21V7l7-4 7 4v14 M9 9h1 M14 9h1 M9 13h1 M14 13h1 M9 17h1 M14 17h1"/>
+        <path th:case="'auditoria'" d="M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        <path th:case="'ajustes'" d="M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"/>
+        <path th:case="'campana'" d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"/>
+        <path th:case="'dinero'" d="M12 1v22 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        <path th:case="'menu'" d="M3 6h18 M3 12h18 M3 18h18"/>
+        <path th:case="*" d="M12 12h.01"/>
+    </th:block>
+</svg>
 
-    <nav>
-        <a th:if="${isAdmin}" th:href="@{/admin}">Inicio</a>
-        <a th:href="@{/pos}">Ventas</a>
-        <!-- Solo el administrador ve las pantallas de C y D (NFR-03). -->
-        <a th:if="${isAdmin}" th:href="@{/replenishment}">Reabastecimiento</a>
-        <a th:if="${isAdmin}" th:href="@{/orders}">Pedidos</a>
-        <a th:if="${isAdmin}" th:href="@{/receiving}">Recepción</a>
-        <a th:if="${isAdmin}" th:href="@{/stock}">Stock</a>
-        <a th:if="${isAdmin}" th:href="@{/discounts}">Vencimientos</a>
-        <a th:if="${isAdmin}" th:href="@{/settings}">Parámetros</a>
-        <a th:if="${isAdmin}" th:href="@{/products}">Productos</a>
-        <a th:if="${isAdmin}" th:href="@{/suppliers}">Proveedores</a>
-        <a th:if="${isAdmin}" th:href="@{/audit}">Auditoría</a>
+<header class="barra" th:fragment="barra">
+    <!-- Móvil (< 992 px): barra de arriba con la marca, alertas y salir. -->
+    <div class="topbar-movil">
+        <a th:href="${isAdmin} ? @{/admin} : @{/pos}" class="marca">
+            <span class="marca-badge">IQ</span><span>InventIQ</span>
+        </a>
+        <div class="topbar-acciones">
+            <a th:if="${isAdmin}" th:href="@{/admin}" class="btn-icono" title="Alertas" aria-label="Alertas">
+                <svg th:replace="~{fragments/layout :: icono('campana')}"></svg>
+                <span class="contador rojo" th:if="${panel != null and panel.openAlerts() > 0}"
+                      th:text="${panel.openAlerts()}">4</span>
+            </a>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn-salir">Salir</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Escritorio (>= 992 px): barra de arriba con el botón que esconde el menú lateral. -->
+    <div class="topbar-pc">
+        <div class="topbar-pc-izq">
+            <button type="button" class="btn-toggle-sidebar" onclick="toggleSidebarPc()"
+                    title="Mostrar u ocultar menú" aria-label="Mostrar u ocultar menú">
+                <svg th:replace="~{fragments/layout :: icono('menu')}"></svg>
+            </button>
+            <span class="topbar-subtitulo">Gestión inteligente de inventario</span>
+        </div>
+        <div class="usuario">
+            <a th:if="${isAdmin}" th:href="@{/admin}" class="btn-icono" title="Alertas" aria-label="Alertas">
+                <svg th:replace="~{fragments/layout :: icono('campana')}"></svg>
+                <span class="contador rojo" th:if="${panel != null and panel.openAlerts() > 0}"
+                      th:text="${panel.openAlerts()}">4</span>
+            </a>
+            <span class="usuario-chip" th:text="${username}">usuario</span>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn-salir">Salir</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Menú lateral: fijo en escritorio, se abre con "Más" en móvil. Solo muestra los
+         enlaces del rol (quién entra a cada ruta lo decide SecurityConfig, NFR-03). -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <a th:href="${isAdmin} ? @{/admin} : @{/pos}" class="marca">
+                <span class="marca-badge">IQ</span><span>InventIQ</span>
+            </a>
+            <small th:text="${isAdmin} ? 'Administrador' : 'Cajero'">Rol</small>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Navegación principal">
+            <div class="nav-grupo open" th:if="${isAdmin}">
+                <button type="button" class="cat-toggle" onclick="toggleCategoria(this)">Principal</button>
+                <div class="cat-links">
+                    <a th:href="@{/admin}"><svg th:replace="~{fragments/layout :: icono('inicio')}"></svg>
+                        <span>Inicio y alertas</span>
+                        <span class="contador rojo" th:if="${panel != null and panel.openAlerts() > 0}"
+                              th:text="${panel.openAlerts()}">4</span></a>
+                </div>
+            </div>
+            <div class="nav-grupo open">
+                <button type="button" class="cat-toggle" onclick="toggleCategoria(this)">Operaciones</button>
+                <div class="cat-links">
+                    <a th:href="@{/pos}"><svg th:replace="~{fragments/layout :: icono('venta')}"></svg><span>Ventas</span></a>
+                    <a th:if="${isAdmin}" th:href="@{/stock}"><svg th:replace="~{fragments/layout :: icono('caja')}"></svg><span>Stock</span></a>
+                </div>
+            </div>
+            <div class="nav-grupo open" th:if="${isAdmin}">
+                <button type="button" class="cat-toggle" onclick="toggleCategoria(this)">Abastecimiento</button>
+                <div class="cat-links">
+                    <a th:href="@{/replenishment}"><svg th:replace="~{fragments/layout :: icono('grafica')}"></svg><span>Reabastecimiento</span></a>
+                    <a th:href="@{/orders}"><svg th:replace="~{fragments/layout :: icono('pedido')}"></svg><span>Pedidos</span>
+                        <span class="contador amarillo" th:if="${panel != null and panel.pendingDrafts() > 0}"
+                              th:text="${panel.pendingDrafts()}">2</span></a>
+                    <a th:href="@{/receiving}"><svg th:replace="~{fragments/layout :: icono('camion')}"></svg><span>Recepción</span></a>
+                </div>
+            </div>
+            <div class="nav-grupo open" th:if="${isAdmin}">
+                <button type="button" class="cat-toggle" onclick="toggleCategoria(this)">Catálogo y gestión</button>
+                <div class="cat-links">
+                    <a th:href="@{/discounts}"><svg th:replace="~{fragments/layout :: icono('etiqueta')}"></svg><span>Vencimientos</span></a>
+                    <a th:href="@{/products}"><svg th:replace="~{fragments/layout :: icono('producto')}"></svg><span>Productos</span></a>
+                    <a th:href="@{/suppliers}"><svg th:replace="~{fragments/layout :: icono('proveedor')}"></svg><span>Proveedores</span></a>
+                    <a th:href="@{/audit}"><svg th:replace="~{fragments/layout :: icono('auditoria')}"></svg><span>Auditoría</span></a>
+                    <a th:href="@{/settings}"><svg th:replace="~{fragments/layout :: icono('ajustes')}"></svg><span>Parámetros</span></a>
+                </div>
+            </div>
+        </nav>
+
+        <div class="sidebar-footer">
+            <span class="sidebar-user" th:text="${username}">usuario</span>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn-salir-full">Cerrar sesión</button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="backdrop" onclick="document.body.classList.remove('menu-abierto')"></div>
+
+    <!-- Barra inferior en móvil, solo para el administrador (el cajero solo tiene Ventas). -->
+    <nav class="bottom-nav" th:if="${isAdmin}" aria-label="Accesos rápidos">
+        <a th:href="@{/admin}"><svg th:replace="~{fragments/layout :: icono('inicio')}"></svg><span>Inicio</span></a>
+        <a th:href="@{/pos}"><svg th:replace="~{fragments/layout :: icono('venta')}"></svg><span>Ventas</span></a>
+        <a th:href="@{/orders}"><svg th:replace="~{fragments/layout :: icono('pedido')}"></svg><span>Pedidos</span></a>
+        <a th:href="@{/stock}"><svg th:replace="~{fragments/layout :: icono('caja')}"></svg><span>Stock</span></a>
+        <button type="button" onclick="document.body.classList.toggle('menu-abierto')">
+            <svg th:replace="~{fragments/layout :: icono('menu')}"></svg><span>Más</span>
+        </button>
     </nav>
 
-    <div class="usuario">
-        <span th:text="${username}">usuario</span>
-        <form th:action="@{/logout}" method="post">
-            <button type="submit">Salir</button>
-        </form>
-    </div>
+    <script>
+        function toggleSidebarPc() {
+            document.body.classList.toggle('sidebar-colapsada');
+            try { sessionStorage.setItem('inventiq_menu', document.body.classList.contains('sidebar-colapsada') ? '1' : '0'); } catch (e) {}
+        }
+        function toggleCategoria(btn) { btn.closest('.nav-grupo').classList.toggle('open'); }
+        (function () {
+            try { if (sessionStorage.getItem('inventiq_menu') === '1') document.body.classList.add('sidebar-colapsada'); } catch (e) {}
+            var path = window.location.pathname;
+            document.querySelectorAll('.sidebar-nav a, .bottom-nav a').forEach(function (link) {
+                var href = link.getAttribute('href');
+                if (path === href || (href !== '/admin' && path.indexOf(href + '/') === 0)) link.classList.add('activo');
+            });
+        })();
+    </script>
 </header>
 
 </body>

@@ -5,7 +5,12 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Recepción de pedidos</h1>
+    <div class="encabezado">
+        <div>
+            <h1>Recepción de pedidos</h1>
+            <p class="subtitulo">Pedidos enviados que esperan mercancía</p>
+        </div>
+    </div>
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
 
     <p th:if="${orders.isEmpty()}">No hay pedidos enviados esperando llegada.</p>
@@ -17,11 +22,12 @@
             </thead>
             <tbody>
             <tr th:each="o : ${orders}">
-                <td th:text="${'#' + o.id}">#4</td>
+                <td class="pedido"><a th:href="@{/receiving/{id}(id=${o.id})}" th:text="${'#' + o.id}">#4</a></td>
                 <td th:text="${o.supplierId == null} ? 'Sin proveedor' : ${supplierNames[o.supplierId]}">Alpina</td>
-                <td th:text="${o.status.name() == 'SENT'} ? 'Enviado' : 'Recibido a medias'">Enviado</td>
+                <td><span class="etiqueta" th:classappend="${@formats.tonoEstado(o.status)}"
+                          th:text="${@formats.estado(o.status)}">Enviado</span></td>
                 <td th:text="${#aggregates.sum(o.lines.![pendingQuantity()])}">20</td>
-                <td><a th:href="@{/receiving/{id}(id=${o.id})}">Recibir</a></td>
+                <td><a class="boton" th:href="@{/receiving/{id}(id=${o.id})}">Recibir</a></td>
             </tr>
             </tbody>
         </table>
