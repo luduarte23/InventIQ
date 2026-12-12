@@ -44,7 +44,7 @@
                 <td th:text="${r.hasHistory()} ? ${r.unitsAtRisk()} : 'Sin historial'">5</td>
                 <td th:text="${r.discountText()}">5 %</td>
                 <td th:text="${r.origin()}">Automático</td>
-                <td th:text="${'$ ' + r.priceWithDiscount()}">$ 3800.00</td>
+                <td th:text="${@formats.pesos(r.priceWithDiscount())}">$ 3800.00</td>
             </tr>
             </tbody>
         </table>

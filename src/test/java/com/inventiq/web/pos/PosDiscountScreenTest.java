@@ -57,10 +57,10 @@ class PosDiscountScreenTest {
         scan();
 
         mockMvc.perform(get("/pos").session(session).with(realCashier()))
-                .andExpect(content().string(containsString("$ 4000.00")))
+                .andExpect(content().string(containsString("$ 4.000")))
                 .andExpect(content().string(containsString("20 %")))
-                .andExpect(content().string(containsString("$ 3200.00")))
-                .andExpect(content().string(containsString("Total: $ 3200.00")));
+                .andExpect(content().string(containsString("$ 3.200")))
+                .andExpect(content().string(containsString("Total: $ 3.200")));
     }
 
     @Test
@@ -70,7 +70,7 @@ class PosDiscountScreenTest {
         scan();
 
         mockMvc.perform(get("/pos").session(session).with(realCashier()))
-                .andExpect(content().string(containsString("Total: $ 4000.00")))
+                .andExpect(content().string(containsString("Total: $ 4.000")))
                 .andExpect(content().string(not(containsString("resaltada"))));
     }
 

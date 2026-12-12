@@ -55,7 +55,7 @@
          formulario de líneas, con la línea marcada como sugerida. -->
     <th:block th:if="${suggestions != null and !suggestions.isEmpty()}">
         <h2>Para llegar al pedido mínimo</h2>
-        <p class="mensaje aviso" th:text="${'Este pedido no llega al mínimo del proveedor. Si se agregan todas las sugerencias, queda en $ ' + suggestedTotal + '.'}"></p>
+        <p class="mensaje aviso" th:text="${'Este pedido no llega al mínimo del proveedor. Si se agregan todas las sugerencias, queda en ' + @formats.pesos(suggestedTotal) + '.'}"></p>
         <div class="tabla-scroll">
             <table>
                 <thead>
@@ -65,7 +65,7 @@
                 <tr th:each="s : ${suggestions}">
                     <td th:text="${productNames[s.productId()]}">Galletas Tosh</td>
                     <td th:text="${s.suggestedQuantity()}">18</td>
-                    <td th:text="${'$ ' + s.lineCost()}">$ 18000.00</td>
+                    <td th:text="${@formats.pesos(s.lineCost())}">$ 18000.00</td>
                     <td th:text="${s.reason()}">Se vende 2.5 por día</td>
                     <td>
                         <form method="post" th:action="@{/orders/{id}/lines(id=${order.id})}">
@@ -88,7 +88,7 @@
                 <input type="hidden" name="addedByMoq" value="true">
             </th:block>
             <div class="acciones">
-                <button type="submit" th:text="${'Agregar todas (queda en $ ' + suggestedTotal + ')'}">Agregar todas</button>
+                <button type="submit" th:text="${'Agregar todas (queda en ' + @formats.pesos(suggestedTotal) + ')'}">Agregar todas</button>
             </div>
         </form>
     </th:block>

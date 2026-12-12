@@ -36,7 +36,7 @@
                 <tr th:each="draft : ${drafts}" th:classappend="${draft.deferred()} ? 'resaltada'">
                     <td><a th:href="@{/orders/{id}(id=${draft.orderId()})}" th:text="${draft.supplier()}">Alpina</a></td>
                     <td><th:block th:each="line : ${draft.lines()}"><span th:text="${line}">44 x Leche</span><br></th:block></td>
-                    <td th:text="${'$ ' + draft.total()}">$ 356950.00</td>
+                    <td th:text="${@formats.pesos(draft.total())}">$ 356950.00</td>
                     <td th:text="${draft.deferred()} ? 'Aplazado' : 'Entra'">Entra</td>
                     <td>
                         <span th:if="${draft.moqSuggestions().isEmpty()}">Nada que agregar</span>

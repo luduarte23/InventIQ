@@ -53,7 +53,7 @@ class Us03BarcodeSaleAcceptanceTest {
         assertEquals(1, store.batch(oct8).getQuantityRemaining());
         assertEquals(3, store.batch(oct30).getQuantityRemaining());
         // y la venta queda registrada
-        assertEquals("Venta registrada. Total: $ 8000.00", store.finishSale(register));
+        assertEquals("Venta registrada. Total: $ 8.000", store.finishSale(register));
     }
 
     @Test
@@ -65,11 +65,11 @@ class Us03BarcodeSaleAcceptanceTest {
         // Entonces el stock no cambia por ese escaneo y la venta sigue con su primera línea
         assertEquals(2, store.batch(oct8).getQuantityRemaining());
         assertEquals(3, store.batch(oct30).getQuantityRemaining());
-        assertTrue(store.salesScreen(register).contains("Total: $ 4000.00"));
+        assertTrue(store.salesScreen(register).contains("Total: $ 4.000"));
 
         // y el cajero puede continuar
         store.scan(register, BARCODE, 1);
-        assertEquals("Venta registrada. Total: $ 8000.00", store.finishSale(register));
+        assertEquals("Venta registrada. Total: $ 8.000", store.finishSale(register));
     }
 
     @Test
@@ -87,6 +87,6 @@ class Us03BarcodeSaleAcceptanceTest {
 
         assertEquals(0, store.batch(oct8).getQuantityRemaining());
         assertEquals(2, store.batch(oct30).getQuantityRemaining());
-        assertTrue(store.salesScreen(register).contains("Total: $ 16000.00"));
+        assertTrue(store.salesScreen(register).contains("Total: $ 16.000"));
     }
 }

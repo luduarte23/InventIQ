@@ -473,14 +473,14 @@ WHERE o.status = 'PARTIALLY_RECEIVED' AND l.quantity_received > 0;
 INSERT INTO audit_logs (created_at, actor_user_id, action, entity_type, entity_id, details)
 SELECT DATEADD('HOUR', -1, o.created_at), NULL, 'DRAFT_ORDER_CREATED', 'PurchaseOrder', o.id,
        (SELECT COUNT(*) FROM purchase_order_lines l WHERE l.order_id = o.id)
-           || ' productos, total ' || o.total_cost
+           || ' productos, total $ ' || REPLACE(TO_CHAR(o.total_cost, 'FM999,999,990'), ',', '.')
 FROM purchase_orders o;
 
 INSERT INTO audit_logs (created_at, actor_user_id, action, entity_type, entity_id, details)
 SELECT o.approved_at, (SELECT id FROM users WHERE username = 'admin'), 'ORDER_APPROVED',
        'PurchaseOrder', o.id,
        (SELECT COUNT(*) FROM purchase_order_lines l WHERE l.order_id = o.id)
-           || ' productos por $ ' || o.total_cost
+           || ' productos por $ ' || REPLACE(TO_CHAR(o.total_cost, 'FM999,999,990'), ',', '.')
 FROM purchase_orders o WHERE o.approved_at IS NOT NULL;
 
 INSERT INTO audit_logs (created_at, actor_user_id, action, entity_type, entity_id, details)

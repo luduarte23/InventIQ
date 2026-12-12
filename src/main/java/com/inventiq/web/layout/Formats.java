@@ -1,10 +1,7 @@
 package com.inventiq.web.layout;
 
+import com.inventiq.application.Pesos;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.util.Locale;
 
 import org.springframework.stereotype.Component;
 
@@ -18,11 +15,7 @@ import com.inventiq.domain.model.OrderStatus;
 public class Formats {
 
     public String pesos(BigDecimal value) {
-        if (value == null) {
-            return "";
-        }
-        DecimalFormat format = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.of("es", "CO")));
-        return "$ " + format.format(value.setScale(0, RoundingMode.HALF_UP));
+        return Pesos.format(value);
     }
 
     public String estado(OrderStatus status) {

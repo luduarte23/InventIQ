@@ -1,5 +1,6 @@
 package com.inventiq.web.pos;
 
+import com.inventiq.application.Pesos;
 import com.inventiq.application.pos.SalesService;
 import com.inventiq.application.pos.ScanResult;
 import com.inventiq.domain.model.Sale;
@@ -76,7 +77,7 @@ public class PosController {
         try {
             Sale finished = salesService.finishSale(sale.getSaleId());
             session.removeAttribute(CURRENT_SALE);
-            redirect.addFlashAttribute("message", "Venta registrada. Total: $ " + finished.getTotal());
+            redirect.addFlashAttribute("message", "Venta registrada. Total: " + Pesos.format(finished.getTotal()));
         } catch (DomainException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
