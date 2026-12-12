@@ -126,7 +126,15 @@ La aplicación se empaqueta como un único JAR autocontenido (`inventiq.jar`) qu
 
 ## Galería
 
-_¡En desarrollo!_
+Capturas con el perfil `demo` (`.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"`). Las de compras y administración están explicadas en [`docs/parte-d-compras.md`](docs/parte-d-compras.md#capturas).
+
+| | |
+|---|---|
+| ![Ventas](docs/img/parte-d/ventas.png) **Ventas (POS)**, cajero | ![Inicio del administrador](docs/img/parte-d/inicio.png) **Inicio del administrador**: alertas y borradores por aprobar |
+| ![Reabastecimiento](docs/img/parte-d/reabastecimiento.png) **Reabastecimiento**: sugerencias y borradores | ![Detalle de un pedido](docs/img/parte-d/pedido-detalle.png) **Pedido**: líneas, total y sugerencias de mínimo de compra |
+| ![Decidir un pedido](docs/img/parte-d/pedido-decidir.png) **Pedido fuera del presupuesto**: continuar o aplazar | ![Recepción](docs/img/parte-d/recepcion-pedido.png) **Recepción** de un pedido |
+| ![Vencimientos](docs/img/parte-d/vencimientos.png) **Vencimientos y descuentos** | ![Inventario](docs/img/parte-d/stock-producto.png) **Inventario**: lotes y ajuste |
+| ![Auditoría](docs/img/parte-d/auditoria.png) **Auditoría** | ![Inicio en 360 px](docs/img/parte-d/inicio-movil.png) **Vista móvil** (360 px) |
 
 ---
 
