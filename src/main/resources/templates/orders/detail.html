@@ -5,9 +5,17 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1 th:text="${'Pedido #' + order.id}">Pedido #4</h1>
-    <p th:text="${(order.supplierId == null ? 'Sin proveedor' : supplierNames[order.supplierId])
-                 + ' · ' + order.status + ' · total $ ' + order.totalCost}">Alpina · DRAFT · total $ 21000.00</p>
+    <div class="encabezado">
+        <div>
+            <h1 th:text="${'Pedido #' + order.id}">Pedido #4</h1>
+            <p class="subtitulo" th:text="${order.supplierId == null ? 'Sin proveedor' : supplierNames[order.supplierId]}">Alpina</p>
+        </div>
+        <div class="acciones">
+            <span class="etiqueta" th:classappend="${@formats.tonoEstado(order.status)}"
+                  th:text="${@formats.estado(order.status)}">Borrador</span>
+            <span class="chip" th:text="${'Total ' + @formats.pesos(order.totalCost)}">Total $ 21.000</span>
+        </div>
+    </div>
     <p class="mensaje aviso" th:if="${notice}" th:text="${notice}">Mensaje</p>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
 
@@ -32,7 +40,7 @@
                         </th:block>
                         <span th:unless="${order.status.name() == 'DRAFT'}" th:text="${line.quantityOrdered}">10</span>
                     </td>
-                    <td th:text="${'$ ' + line.unitCost}">$ 2100</td>
+                    <td th:text="${@formats.pesos(line.unitCost)}">$ 2.100</td>
                     <td th:text="${line.quantityReceived}">0</td>
                 </tr>
                 </tbody>
@@ -131,7 +139,7 @@
     </form>
     <p class="mensaje aviso" th:if="${order.status.name() == 'CANCELLED'}">
         Este pedido está cancelado. Si ya se lo habías enviado al proveedor, avísale que no lo despache.</p>
-    <p><a th:href="@{/orders}">Volver a la lista</a></p>
+    <p><a class="boton contorno" th:href="@{/orders}">Volver a la lista</a></p>
 </main>
 </body>
 </html>

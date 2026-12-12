@@ -5,9 +5,13 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Auditoría</h1>
-    <p th:text="${'Decisiones del motor y del administrador, de la más reciente a la más antigua (se revisan las últimas '
+    <div class="encabezado">
+        <div>
+            <h1>Auditoría</h1>
+            <p class="subtitulo" th:text="${'Decisiones del motor y del administrador, de la más reciente a la más antigua (se revisan las últimas '
                  + maxEntries + ').'}">Decisiones recientes.</p>
+        </div>
+    </div>
 
     <!-- Filtros: el formulario usa GET, así la dirección filtrada se puede guardar o compartir. -->
     <form method="get" th:action="@{/audit}" class="filtros">
@@ -31,7 +35,7 @@
         </div>
         <div class="acciones">
             <button type="submit">Filtrar</button>
-            <a th:href="@{/audit}">Quitar filtros</a>
+            <a class="boton contorno" th:href="@{/audit}">Quitar filtros</a>
         </div>
     </form>
 
@@ -45,7 +49,7 @@
             <tbody>
             <tr th:each="e : ${entries}">
                 <td th:text="${#temporals.format(e.when(), 'dd/MM/yyyy HH:mm')}">10/12/2026 06:00</td>
-                <td th:text="${e.actionLabel()}">Pedido aprobado</td>
+                <td><span class="etiqueta indigo" th:text="${e.actionLabel()}">Pedido aprobado</span></td>
                 <td th:with="link=${@entityLinks.forAudit(e)}">
                     <a th:if="${link}" th:href="@{${link}}" th:text="${e.entityName()}">Pedido #4</a>
                     <span th:unless="${link}" th:text="${e.entityName()}">Lote #9</span>

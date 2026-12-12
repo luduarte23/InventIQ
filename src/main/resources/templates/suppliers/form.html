@@ -5,10 +5,15 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1 th:text="${supplierId == null} ? 'Nuevo proveedor' : 'Editar proveedor'">Nuevo proveedor</h1>
+    <div class="encabezado">
+        <div>
+            <h1 th:text="${supplierId == null} ? 'Nuevo proveedor' : 'Editar proveedor'">Nuevo proveedor</h1>
+            <p class="subtitulo">El pedido mínimo se usa para sugerir qué agregar a un borrador</p>
+        </div>
+    </div>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
 
-    <form method="post" th:object="${form}"
+    <form method="post" class="tarjeta formulario" th:object="${form}"
           th:action="${supplierId == null} ? @{/suppliers} : @{/suppliers/{id}(id=${supplierId})}">
         <label>Nombre <input type="text" th:field="*{name}" required></label>
         <label>WhatsApp <input type="text" th:field="*{whatsappNumber}" placeholder="+573001234567" required></label>
@@ -20,7 +25,7 @@
 
         <div class="acciones">
             <button type="submit">Guardar</button>
-            <a th:href="@{/suppliers}">Cancelar</a>
+            <a class="boton contorno" th:href="@{/suppliers}">Cancelar</a>
         </div>
     </form>
 </main>

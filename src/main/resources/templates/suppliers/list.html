@@ -5,12 +5,14 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Proveedores</h1>
-    <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
-
-    <div class="acciones">
-        <form method="get" th:action="@{/suppliers/new}"><button type="submit">Nuevo proveedor</button></form>
+    <div class="encabezado">
+        <div>
+            <h1>Proveedores</h1>
+            <p class="subtitulo">Tiempo de entrega, pedido mínimo y WhatsApp</p>
+        </div>
+        <a class="boton" th:href="@{/suppliers/new}">Nuevo proveedor</a>
     </div>
+    <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
 
     <div class="tabla-scroll">
         <table>
@@ -23,15 +25,16 @@
                 <td th:text="${s.name}">Alpina</td>
                 <td th:text="${s.whatsappNumber}">+573005550001</td>
                 <td th:text="${s.leadTimeDays}">3</td>
-                <td th:text="${s.minOrderAmount == null} ? '-' : ${'$ ' + s.minOrderAmount}">$ 150000</td>
+                <td th:text="${s.minOrderAmount == null} ? '-' : ${@formats.pesos(s.minOrderAmount)}">$ 150.000</td>
                 <td th:text="${s.minOrderUnits == null} ? '-' : ${s.minOrderUnits}">24</td>
-                <td th:text="${s.active} ? 'Activo' : 'Inactivo'">Activo</td>
+                <td><span class="etiqueta" th:classappend="${s.active} ? 'verde' : 'gris'"
+                          th:text="${s.active} ? 'Activo' : 'Inactivo'">Activo</span></td>
                 <td>
                     <div class="acciones">
-                        <a th:href="@{/suppliers/{id}/edit(id=${s.id})}">Editar</a>
+                        <a class="boton contorno" th:href="@{/suppliers/{id}/edit(id=${s.id})}">Editar</a>
                         <form method="post" th:action="@{/suppliers/{id}/active(id=${s.id})}">
                             <input type="hidden" name="active" th:value="${!s.active}">
-                            <button type="submit" class="secundario"
+                            <button type="submit" class="contorno"
                                     th:text="${s.active} ? 'Inactivar' : 'Reactivar'">Inactivar</button>
                         </form>
                     </div>

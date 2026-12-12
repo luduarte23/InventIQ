@@ -5,8 +5,12 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Ajuste de stock</h1>
-    <p>Elige un producto para ver sus lotes y corregir las cantidades.</p>
+    <div class="encabezado">
+        <div>
+            <h1>Ajuste de stock</h1>
+            <p class="subtitulo">Elige un producto para ver sus lotes y corregir las cantidades.</p>
+        </div>
+    </div>
 
     <div class="tabla-scroll">
         <table>
@@ -18,7 +22,7 @@
                 <td th:text="${row.barcode()}">7702001000012</td>
                 <td th:text="${row.name()}">Yogur de fresa</td>
                 <td th:text="${row.availableStock()}">12</td>
-                <td><a th:href="@{/stock/{id}(id=${row.productId()})}">Ver lotes</a></td>
+                <td><a class="boton contorno" th:href="@{/stock/{id}(id=${row.productId()})}">Ver lotes</a></td>
             </tr>
             </tbody>
         </table>

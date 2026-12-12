@@ -5,7 +5,13 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1 th:text="${'Recibir pedido #' + order.id}">Recibir pedido #4</h1>
+    <div class="encabezado">
+        <div>
+            <h1 th:text="${'Recibir pedido #' + order.id}">Recibir pedido #4</h1>
+            <p class="subtitulo">Escribe cuántas unidades llegaron; 0 si no llegó. Cada producto recibido crea un lote.</p>
+        </div>
+        <span class="etiqueta" th:classappend="${@formats.tonoEstado(order.status)}" th:text="${@formats.estado(order.status)}">Enviado</span>
+    </div>
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
 
@@ -38,7 +44,7 @@
             </table>
         </div>
         <div class="acciones">
-            <button type="submit">Confirmar recepción</button>
+            <button type="submit" class="exito">Confirmar recepción</button>
         </div>
     </form>
 
@@ -46,11 +52,11 @@
     <form method="post" th:action="@{/receiving/{id}/close(id=${order.id})}"
           th:if="${order.status.name() == 'PARTIALLY_RECEIVED'}">
         <div class="acciones">
-            <button type="submit" class="secundario">Cerrar con pendientes</button>
+            <button type="submit" class="contorno">Cerrar con pendientes</button>
         </div>
     </form>
 
-    <p><a th:href="@{/receiving}">Volver a la lista</a></p>
+    <p><a class="boton contorno" th:href="@{/receiving}">Volver a la lista</a></p>
 </main>
 </body>
 </html>

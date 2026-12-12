@@ -5,7 +5,12 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Ventas</h1>
+    <div class="encabezado">
+        <div>
+            <h1>Ventas</h1>
+            <p class="subtitulo">Escanea el código o escríbelo y presiona Enter</p>
+        </div>
+    </div>
 
     <!-- Mensajes que manda el controlador después de cada acción -->
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
@@ -51,14 +56,14 @@
                 </tbody>
             </table>
         </div>
-        <h2 th:text="${'Total: $ ' + sale.total}">Total: $ 6400.00</h2>
+        <h2 class="total" th:text="${'Total: $ ' + sale.total}">Total: $ 6400.00</h2>
 
         <div class="acciones">
             <form method="post" th:action="@{/pos/finish}">
-                <button type="submit">Terminar venta</button>
+                <button type="submit" class="exito">Terminar venta</button>
             </form>
             <form method="post" th:action="@{/pos/cancel}">
-                <button type="submit" class="secundario">Cancelar venta</button>
+                <button type="submit" class="contorno">Cancelar venta</button>
             </form>
         </div>
     </div>

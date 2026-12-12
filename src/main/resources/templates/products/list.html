@@ -5,12 +5,14 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Productos</h1>
-    <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
-
-    <div class="acciones">
-        <form method="get" th:action="@{/products/new}"><button type="submit">Nuevo producto</button></form>
+    <div class="encabezado">
+        <div>
+            <h1>Productos</h1>
+            <p class="subtitulo">Catálogo, precios, proveedor y stock de seguridad</p>
+        </div>
+        <a class="boton" th:href="@{/products/new}">Nuevo producto</a>
     </div>
+    <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
 
     <div class="tabla-scroll">
         <table>
@@ -22,18 +24,19 @@
             <tr th:each="p : ${products}">
                 <td th:text="${p.barcode}">7702001000012</td>
                 <td th:text="${p.name}">Yogur de fresa</td>
-                <td th:text="${'$ ' + p.salePrice}">$ 3200</td>
-                <td th:text="${'$ ' + p.unitCost}">$ 2100</td>
+                <td class="dinero" th:text="${@formats.pesos(p.salePrice)}">$ 3.200</td>
+                <td th:text="${@formats.pesos(p.unitCost)}">$ 2.100</td>
                 <td th:text="${p.perishable} ? 'Sí' : 'No'">Sí</td>
                 <td th:text="${p.supplierId == null} ? 'Sin proveedor' : ${supplierNames[p.supplierId]}">Alpina</td>
                 <td th:text="${p.safetyStock}">5</td>
-                <td th:text="${p.active} ? 'Activo' : 'Inactivo'">Activo</td>
+                <td><span class="etiqueta" th:classappend="${p.active} ? 'verde' : 'gris'"
+                          th:text="${p.active} ? 'Activo' : 'Inactivo'">Activo</span></td>
                 <td>
                     <div class="acciones">
-                        <a th:href="@{/products/{id}/edit(id=${p.id})}">Editar</a>
+                        <a class="boton contorno" th:href="@{/products/{id}/edit(id=${p.id})}">Editar</a>
                         <form method="post" th:action="@{/products/{id}/active(id=${p.id})}">
                             <input type="hidden" name="active" th:value="${!p.active}">
-                            <button type="submit" class="secundario"
+                            <button type="submit" class="contorno"
                                     th:text="${p.active} ? 'Inactivar' : 'Reactivar'">Inactivar</button>
                         </form>
                     </div>

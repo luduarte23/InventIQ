@@ -5,9 +5,13 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Vencimientos y descuentos</h1>
-    <p>El sistema revisa estos lotes todos los días a las 6:00 a. m. y les pone descuento según los días
+    <div class="encabezado">
+        <div>
+            <h1>Vencimientos y descuentos</h1>
+            <p class="subtitulo">El sistema revisa estos lotes todos los días a las 6:00 a. m. y les pone descuento según los días
         que les quedan y las unidades que no se alcanzan a vender. Entra a un lote para decidir su descuento.</p>
+        </div>
+    </div>
 
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>

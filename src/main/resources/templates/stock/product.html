@@ -5,8 +5,13 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1 th:text="${product.name()}">Yogur de fresa</h1>
-    <p th:text="${'Código ' + product.barcode() + ' · stock vendible: ' + product.availableStock()}"></p>
+    <div class="encabezado">
+        <div>
+            <h1 th:text="${product.name()}">Yogur de fresa</h1>
+            <p class="subtitulo" th:text="${'Código ' + product.barcode()}">Código 7702001000012</p>
+        </div>
+        <span class="chip" th:text="${'Stock vendible: ' + product.availableStock()}">Stock vendible: 12</span>
+    </div>
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
 
@@ -33,7 +38,7 @@
                     <span th:if="${b.expirationDate == null}">—</span>
                 </td>
                 <td>
-                    <form method="post" th:action="@{/stock/{p}/batches/{b}(p=${product.productId()}, b=${b.id})}">
+                    <form method="post" class="ajuste" th:action="@{/stock/{p}/batches/{b}(p=${product.productId()}, b=${b.id})}">
                         <input type="number" name="newQuantity" min="0" th:value="${b.quantityRemaining}" required>
                         <input type="text" name="reason" placeholder="Motivo (obligatorio)" required>
                         <button type="submit">Ajustar</button>
@@ -44,7 +49,7 @@
         </table>
     </div>
 
-    <p><a th:href="@{/stock}">Volver a la lista</a></p>
+    <p><a class="boton contorno" th:href="@{/stock}">Volver a la lista</a></p>
 </main>
 </body>
 </html>

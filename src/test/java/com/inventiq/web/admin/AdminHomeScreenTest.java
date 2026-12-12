@@ -52,4 +52,16 @@ class AdminHomeScreenTest {
                 .andExpect(content().string(containsString("Stock bajo")))
                 .andExpect(content().string(containsString("Marcar resuelta")));
     }
+
+    @Test
+    void theHomeShowsTheIndicatorsAndTheMenuCountsTheAlerts() throws Exception {
+        alerts.save(Alert.raise(AlertType.LOW_STOCK, "Quedan 2 yogures", "Product", 7L, Instant.now()));
+
+        mockMvc.perform(get("/admin").with(TestUsers.admin()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Comprometido esta semana")))
+                .andExpect(content().string(containsString("Vendido hoy")))
+                .andExpect(content().string(containsString("Presupuesto semanal")))
+                .andExpect(content().string(containsString("class=\"contador rojo\"")));
+    }
 }

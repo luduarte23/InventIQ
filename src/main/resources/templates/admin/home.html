@@ -5,60 +5,121 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Inicio</h1>
+    <div class="encabezado">
+        <div>
+            <h1>Inicio y alertas</h1>
+            <p class="subtitulo">Borradores por aprobar en 1 clic y alertas pendientes</p>
+        </div>
+        <span class="chip" th:text="${'Presupuesto: ' + @formats.pesos(panel.weeklyBudget()) + '/sem'}">Presupuesto: $ 500.000/sem</span>
+    </div>
 
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
     <p class="mensaje aviso" th:if="${notice}" th:text="${notice}">Pedido aprobado</p>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
 
-    <!-- D13, NFR-02: aprobar un borrador desde aquí es 1 clic. El enlace del pedido abre el
-         detalle para revisarlo antes (2 clics). -->
-    <h2>Borradores por aprobar</h2>
-    <p th:if="${drafts.isEmpty()}">No hay borradores pendientes.</p>
-    <div class="tabla-scroll" th:unless="${drafts.isEmpty()}">
-        <table>
-            <thead>
-            <tr><th>Pedido</th><th>Total</th><th></th></tr>
-            </thead>
-            <tbody>
-            <tr th:each="d : ${drafts}" th:classappend="${d.needsBudgetDecision()} ? 'resaltada'">
-                <!-- Tres columnas para que el botón se vea sin desplazar a 360 px. -->
-                <td class="pedido">
-                    <a th:href="@{/orders/{id}(id=${d.orderId()})}"
-                       th:text="${'#' + d.orderId() + ' ' + d.supplierName()}">#4 Alpina</a>
-                    <br><small th:text="${d.productCount() + ' productos'}">3 productos</small>
-                </td>
-                <td th:text="${'$ ' + d.totalCost()}">$ 21000.00</td>
-                <td>
-                    <form method="post" th:action="@{/orders/{id}/approve(id=${d.orderId()})}"
-                          th:unless="${d.needsBudgetDecision()}">
-                        <input type="hidden" name="back" value="/admin">
-                        <button type="submit">Aprobar</button>
-                    </form>
-                    <!-- Fuera del presupuesto o bajo el mínimo: se decide en el pedido (D10). -->
-                    <a class="boton" th:if="${d.needsBudgetDecision()}"
-                       th:href="@{/orders/{id}(id=${d.orderId()})}">Decidir</a>
-                </td>
-            </tr>
-            </tbody>
-        </table>
+    <!-- Indicadores: los calcula AdminDashboardService (el mismo "panel" del menú). -->
+    <div class="indicadores">
+        <div class="indicador tono-indigo">
+            <span class="rotulo"><svg th:replace="~{fragments/layout :: icono('dinero')}"></svg>Comprometido esta semana</span>
+            <strong th:text="${@formats.pesos(panel.committedThisWeek())}">$ 340.000</strong>
+        </div>
+        <div class="indicador tono-ambar">
+            <span class="rotulo"><svg th:replace="~{fragments/layout :: icono('pedido')}"></svg>Borradores</span>
+            <strong th:text="${panel.pendingDrafts() + ' por aprobar'}">2 por aprobar</strong>
+        </div>
+        <div class="indicador tono-rojo">
+            <span class="rotulo"><svg th:replace="~{fragments/layout :: icono('campana')}"></svg>Alertas activas</span>
+            <strong th:text="${panel.openAlerts() + ' pendientes'}">4 pendientes</strong>
+        </div>
+        <div class="indicador tono-verde">
+            <span class="rotulo"><svg th:replace="~{fragments/layout :: icono('venta')}"></svg>Vendido hoy</span>
+            <strong th:text="${panel.unitsSoldToday() + ' unidades'}">35 unidades</strong>
+        </div>
     </div>
 
-    <h2>Alertas sin resolver</h2>
-    <p th:if="${alerts.isEmpty()}">No hay alertas pendientes.</p>
+    <div class="inicio-grid">
+        <div>
+            <!-- D13, NFR-02: aprobar un borrador desde aquí es 1 clic. -->
+            <section class="tarjeta">
+                <div class="tarjeta-cabecera">
+                    <div>
+                        <h2>Borradores por aprobar</h2>
+                        <p class="subtitulo">Aprobación en 1 clic, o decisión si no cabe en el presupuesto o el mínimo</p>
+                    </div>
+                    <span class="etiqueta indigo" th:text="${drafts.size() + ' pendientes'}">2 pendientes</span>
+                </div>
+                <p class="tarjeta-cuerpo" th:if="${drafts.isEmpty()}">No hay borradores pendientes.</p>
+                <div class="tabla-scroll" th:unless="${drafts.isEmpty()}">
+                    <table>
+                        <thead>
+                        <tr><th>Pedido</th><th>Total</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="d : ${drafts}">
+                            <td class="pedido">
+                                <a th:href="@{/orders/{id}(id=${d.orderId()})}"
+                                   th:text="${'#' + d.orderId() + ' ' + d.supplierName()}">#4 Alpina</a>
+                                <br><small th:text="${d.productCount() + ' productos'}">3 productos</small>
+                                <br><span class="etiqueta ambar" th:if="${d.needsBudgetDecision()}">Requiere decisión</span>
+                            </td>
+                            <td class="dinero" th:text="${@formats.pesos(d.totalCost())}">$ 21.000</td>
+                            <td>
+                                <form method="post" th:action="@{/orders/{id}/approve(id=${d.orderId()})}"
+                                      th:unless="${d.needsBudgetDecision()}">
+                                    <input type="hidden" name="back" value="/admin">
+                                    <button type="submit" class="exito">Aprobar</button>
+                                </form>
+                                <a class="boton atencion" th:if="${d.needsBudgetDecision()}"
+                                   th:href="@{/orders/{id}(id=${d.orderId()})}">Decidir</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
-    <!-- D12: cada alerta es una tarjeta (se lee bien a 360 px) con un botón que lleva a la
-         pantalla donde se arregla el problema. -->
-    <div class="alerta" th:each="alert : ${alerts}" th:with="link=${@alertActions.link(alert)}">
-        <strong th:text="${@alertActions.label(alert.type)}">Stock bajo</strong>
-        <p th:text="${alert.message}">Quedan 2 yogures</p>
-        <div class="acciones">
-            <a class="boton" th:if="${link}" th:href="@{${link}}"
-               th:text="${@alertActions.button(alert)}">Ver stock</a>
-            <form method="post" th:action="@{/admin/alerts/{id}/resolve(id=${alert.id})}">
-                <button type="submit" class="secundario">Marcar resuelta</button>
-            </form>
+            <!-- D12: cada alerta es una tarjeta con el botón que lleva a resolverla. -->
+            <section class="tarjeta">
+                <div class="tarjeta-cabecera">
+                    <h2>Alertas sin resolver</h2>
+                    <span class="contador rojo" th:text="${alerts.size()}">4</span>
+                </div>
+                <div class="tarjeta-cuerpo">
+                    <p th:if="${alerts.isEmpty()}">No hay alertas pendientes.</p>
+                    <div class="alerta" th:each="alert : ${alerts}"
+                         th:with="link=${@alertActions.link(alert)}, tono=${@alertActions.tone(alert.type)}"
+                         th:classappend="${tono}">
+                        <span class="etiqueta" th:classappend="${tono}" th:text="${@alertActions.label(alert.type)}">Stock bajo</span>
+                        <p th:text="${alert.message}">Quedan 2 yogures</p>
+                        <div class="acciones">
+                            <a class="boton" th:if="${link}" th:href="@{${link}}"
+                               th:text="${@alertActions.button(alert)}">Ver stock</a>
+                            <form method="post" th:action="@{/admin/alerts/{id}/resolve(id=${alert.id})}">
+                                <button type="submit" class="contorno">Marcar resuelta</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
+
+        <aside>
+            <section class="tarjeta">
+                <div class="tarjeta-cabecera"><h2>Accesos rápidos</h2></div>
+                <div class="tarjeta-cuerpo accesos">
+                    <a class="boton verde" th:href="@{/pos}"><svg th:replace="~{fragments/layout :: icono('venta')}"></svg>Nueva venta</a>
+                    <a class="boton contorno" th:href="@{/replenishment}"><svg th:replace="~{fragments/layout :: icono('grafica')}"></svg>Reabastecimiento</a>
+                    <a class="boton contorno" th:href="@{/receiving}"><svg th:replace="~{fragments/layout :: icono('camion')}"></svg>Recibir mercancía</a>
+                    <a class="boton contorno" th:href="@{/discounts}"><svg th:replace="~{fragments/layout :: icono('etiqueta')}"></svg>Revisar vencimientos</a>
+                </div>
+                <div class="tarjeta-cuerpo presupuesto">
+                    <div class="fila"><span>Presupuesto semanal</span>
+                        <span th:text="${@formats.pesos(panel.weeklyBudget())}">$ 500.000</span></div>
+                    <div class="barra-progreso"><span th:style="${'width:' + panel.budgetUsedPercent() + '%'}"></span></div>
+                    <p class="nota" th:text="${@formats.pesos(panel.committedThisWeek()) + ' comprometidos esta semana'}">$ 340.000 comprometidos</p>
+                </div>
+            </section>
+        </aside>
     </div>
 </main>
 </body>

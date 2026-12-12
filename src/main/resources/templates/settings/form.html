@@ -5,11 +5,16 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Parámetros</h1>
+    <div class="encabezado">
+        <div>
+            <h1>Parámetros</h1>
+            <p class="subtitulo">Presupuesto, ventanas de cálculo y WhatsApp del administrador</p>
+        </div>
+    </div>
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
     <p class="mensaje error" th:if="${error}" th:text="${error}">Error</p>
 
-    <form method="post" th:action="@{/settings}" th:object="${form}">
+    <form method="post" class="tarjeta formulario" th:action="@{/settings}" th:object="${form}">
         <label>Presupuesto semanal de compras
             <input type="number" th:field="*{weeklyBudget}" min="0" step="0.01" required></label>
         <label>Ventana de ventas para calcular la velocidad (días)

@@ -5,10 +5,14 @@
 <header th:replace="~{fragments/layout :: barra}"></header>
 
 <main class="contenido">
-    <h1>Reabastecimiento</h1>
-    <p>El sistema calcula para cada producto cuántas unidades se venden por día, en qué nivel de stock hay
+    <div class="encabezado">
+        <div>
+            <h1>Reabastecimiento</h1>
+            <p class="subtitulo">El sistema calcula para cada producto cuántas unidades se venden por día, en qué nivel de stock hay
         que volver a pedir y cuánto pedir. "Generar borradores" arma un pedido por proveedor, sugiere qué
         agregar para llegar a su pedido mínimo y reparte el presupuesto semanal.</p>
+        </div>
+    </div>
 
     <p class="mensaje aviso" th:if="${message}" th:text="${message}">Mensaje</p>
     <p class="mensaje error" th:if="${toOrder > 0}"
