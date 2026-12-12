@@ -1,8 +1,7 @@
 # Arquitectura de InventIQ
 
-> **Estado:** Sprint 2 (Entrega 3), en curso. Este documento describe la arquitectura **tal como está construida** en `main`. La versión entregada en el Incremento 1 es la etiqueta `v0.2`.
-> La arquitectura planeada está en la Entrega 1; aquí se muestra cómo se llevó al código y qué falta.
-> Las partes todavía en desarrollo están marcadas como _pendiente_.
+> **Estado:** Entrega 3. Este documento describe la arquitectura **tal como está construida** en `main`, con todo el trabajo del Sprint 2 de las cuatro partes. La versión del Incremento 1 es la etiqueta `v0.2`; la de la Entrega 3 será `v1.0`.
+> La arquitectura planeada está en la Entrega 1; aquí se muestra cómo se llevó al código, cómo se verifica y qué queda fuera.
 
 Contenido:
 
@@ -42,7 +41,8 @@ flowchart LR
 - **La base se crea al lado del JAR**, en la carpeta `data`. Flyway crea las tablas en el primer arranque.
 - **El lector de código de barras no necesita controlador**: escribe el código como si fuera un teclado en el campo de la pantalla de ventas.
 - **WhatsApp es opcional**: por defecto los mensajes se escriben en el log. Con las variables de entorno de Twilio se envían de verdad (ver [sección 5](#5-puertos-y-adaptadores)).
-- **El sistema también trabaja solo**: todos los días a las 06:00 revisa los vencimientos y le envía un resumen al administrador (ver [sección 9](#9-tareas-programadas-y-notificaciones)).
+- **El sistema también trabaja solo**: todos los días a las 06:00 revisa los vencimientos y a las 06:10 analiza el reabastecimiento, y de cada tarea le envía un resumen al administrador (ver [sección 9](#9-tareas-programadas-y-notificaciones)).
+- **Todo se sirve desde el JAR**, incluidas las fuentes tipográficas: las pantallas no piden nada a internet, así que la tienda puede vender sin conexión. Solo el envío por WhatsApp la necesita.
 
 ---
 
@@ -84,9 +84,9 @@ La infraestructura usa la aplicación en un único punto: `InventiqAuthenticatio
 | --- | --- | --- | --- |
 | MOD-01 | Seguridad y acceso | `application.security`, `infrastructure.security`, `presentation.security` | Construido |
 | MOD-02 | POS e inventario | `application.pos`, `domain.rules` (FIFO), `web.pos` | Construido |
-| MOD-03 | Motor de reabastecimiento | `application.replenishment`, `domain.rules` (velocidad, ROP, MOQ, presupuesto), `web.replenishment` | Construido |
+| MOD-03 | Motor de reabastecimiento | `application.replenishment`, `domain.rules` (velocidad, ROP, MOQ, presupuesto), `web.replenishment`, `infrastructure.scheduling` | Construido; en el Sprint 2 se unieron los pasos en un análisis completo con presupuesto (C10–C13) |
 | MOD-04 | Vencimientos y precios | `application.pricing`, `domain.rules` (riesgo y escala de descuentos), `web.pricing`, `infrastructure.scheduling` | Construido (Sprint 2) |
-| MOD-05 | Compras y administración | `application.purchasing`, `application.catalog`, `application.admin`, `web.purchasing`, `web.catalog`, `web.admin` | Construido |
+| MOD-05 | Compras y administración | `application.purchasing`, `application.catalog`, `application.admin`, `web.purchasing`, `web.catalog`, `web.admin`, `web.layout` | Construido; en el Sprint 2 se agregaron la auditoría, las decisiones de presupuesto, la cancelación y la aprobación desde el inicio (D9–D15) |
 | MOD-06 | Infraestructura y despliegue | `infrastructure.persistence`, `infrastructure.messaging`, `infrastructure.scheduling`, `infrastructure.config`, `db/migration` | Construido, con el adaptador de Twilio y las tareas programadas |
 
 Cada módulo atraviesa las capas: por ejemplo, MOD-02 tiene su pantalla en presentación, su servicio en aplicación y la regla FIFO en el dominio.
@@ -103,14 +103,18 @@ Cada módulo atraviesa las capas: por ejemplo, MOD-02 tiene su pantalla en prese
 | `PurchasingService` | `PurchasingServiceImpl` | MOD-05 |
 | `CatalogService` | `CatalogServiceImpl` | MOD-05 |
 | `AlertInboxService` | `AlertInboxServiceImpl` | MOD-05 |
+| `AuditQueryService` | `AuditQueryServiceImpl` | MOD-05 (Sprint 2) |
+| `AdminDashboardService` | `AdminDashboardServiceImpl` | MOD-05 (Sprint 2) |
 | — | `AdminSummaryService` (clase, sin interfaz) | Transversal: resumen diario por WhatsApp |
 
 Los controladores solo conocen la interfaz del servicio. Así, cada parte del equipo pudo programar su pantalla contra un contrato acordado antes de que existiera la implementación.
 
-- **`PurchasingService`**: configuración del negocio, ajustes manuales de stock con motivo, edición y aprobación de pedidos, mensaje al proveedor, envío, recepción (que crea los lotes) y cierre de pedidos recibidos en parte. Las acciones del administrador reciben su id para la auditoría.
+- **`ReplenishmentService`**: además de los pasos sueltos (recalcular ROP, generar borradores, sugerir el pedido mínimo, repartir el presupuesto), desde el Sprint 2 tiene `runReplenishmentAnalysis()`, que hace los tres pasos en una sola transacción y devuelve un `ReplenishmentSummary`. Lo llaman el botón de la pantalla de reabastecimiento y la tarea de las 06:10.
+- **`PurchasingService`**: configuración del negocio, ajustes manuales de stock con motivo, edición y aprobación de pedidos, mensaje al proveedor, envío, recepción (que crea los lotes) y cierre de pedidos recibidos en parte. En el Sprint 2 sumó la decisión de presupuesto (`needsBudgetDecision`, `continueDespiteBudget`, `deferToNextPeriod`), la cancelación (`cancelOrder`) y la lista de borradores por aprobar del inicio (`pendingDrafts`). Las acciones del administrador reciben su id para la auditoría.
 - **`CatalogService`** y **`AlertInboxService`** no estaban en el contrato inicial; los agregó la Parte D para el catálogo de productos y proveedores, y para la bandeja de alertas del administrador.
 - **`DiscountService`** recalcula a diario el descuento de los lotes que vencen pronto y atiende la decisión manual del administrador. **`ExpiryOverviewService`** arma la vista de lotes por vencer para la pantalla. Los dos son de la Parte B, en el Sprint 2.
-- **`AdminSummaryService`** arma y envía el resumen diario al administrador (ver [sección 9](#9-tareas-programadas-y-notificaciones)).
+- **`AuditQueryService`** solo lee la auditoría: las últimas 500 decisiones, filtrables por acción y por tipo de entidad. **`AdminDashboardService`** calcula los indicadores del inicio (presupuesto comprometido en la semana, borradores, alertas, unidades vendidas hoy), que también alimentan los contadores del menú.
+- **`AdminSummaryService`** arma y envía los dos resúmenes diarios al administrador (ver [sección 9](#9-tareas-programadas-y-notificaciones)).
 
 ### Pantallas
 
@@ -127,8 +131,13 @@ Los controladores solo conocen la interfaz del servicio. Así, cada parte del eq
 | Productos | `/products/**` | MOD-05 | Administrador |
 | Proveedores | `/suppliers/**` | MOD-05 | Administrador |
 | Configuración | `/settings` | MOD-05 | Administrador |
+| Auditoría | `/audit` | MOD-05 | Administrador |
 
-Todas las pantallas comparten un menú (`templates/fragments/layout.html`). `LayoutModelAdvice` le pasa a cada vista el usuario con sesión y si es administrador, para mostrar solo los enlaces que le corresponden. El menú solo oculta enlaces: quién puede entrar a cada ruta lo sigue decidiendo `SecurityConfig`.
+Todas las pantallas comparten un menú (`templates/fragments/layout.html`) y una hoja de estilos (`static/css/app.css`). `LayoutModelAdvice` le pasa a cada vista el usuario con sesión, si es administrador y, solo al administrador, los contadores de alertas y borradores. El menú solo oculta enlaces: quién puede entrar a cada ruta lo sigue decidiendo `SecurityConfig`.
+
+Tres ayudantes de la presentación evitan repetir código en las vistas: `Formats` escribe pesos, fechas y estados en español; `EntityLinks` convierte un tipo de entidad y su id en el enlace a su pantalla (lo usan la auditoría y las alertas); y `AlertActions` le da a cada tipo de alerta su nombre, su color y el botón que lleva a resolverla. `AlertActions` usa un `switch` sin caso por defecto: si alguien agrega un tipo de alerta nuevo, el código no compila hasta darle nombre y botón.
+
+El inicio del administrador muestra primero lo que espera una decisión: los borradores por aprobar, cada uno con su botón **Aprobar** (o **Decidir**, si quedó aplazado por presupuesto o no llega al mínimo del proveedor y no hay presupuesto para completarlo), y las alertas pendientes. Aprobar un borrador desde ahí es un clic ([NFR-02](#requisitos-no-funcionales-medidos)).
 
 ---
 
@@ -193,6 +202,8 @@ classDiagram
         +markSent()
         +registerReception()
         +closeWithPending()
+        +deferByBudget()
+        +continueDespiteBudget()
         +cancel()
     }
     class PurchaseOrderLine
@@ -254,6 +265,8 @@ stateDiagram-v2
 
 Un pedido que llegó incompleto y al que no le va a llegar el resto se cierra con `closeWithPending()`: queda en `CLOSED`, con las cantidades que sí se recibieron, y deja de aparecer como pendiente de recepción.
 
+El presupuesto no es un estado sino una marca sobre el borrador (Sprint 2). Cuando un borrador no cabe en el presupuesto de la semana, el análisis lo marca con `deferByBudget()` y sigue en `DRAFT`. El administrador decide en el pedido: **continuar** (`continueDespiteBudget()`, que lo aprueba igual y quita la marca) o **aplazar** al siguiente periodo, donde el próximo análisis lo vuelve a evaluar. Si en un análisis posterior el borrador ya cabe, la marca se quita sola (`clearBudgetDeferral()`). Las tres operaciones solo se aceptan en borrador.
+
 ### Otras entidades
 
 - **`Settings`**: una sola fila (id 1) con los parámetros del negocio: presupuesto semanal, ventanas de cálculo y número de WhatsApp del administrador. La crea la migración `V2`.
@@ -282,7 +295,7 @@ La escala la propuso la Parte B y la aprobó el equipo (decisión pendiente 5 de
 | 8 a 15 | 5 % | 10 % | 15 % |
 | 16 o más | 5 % | 5 % | 10 % |
 
-Sin unidades en riesgo no hay descuento. El detalle del módulo está en [`parte-b-vencimientos.md`](parte-b-vencimientos.md).
+Sin unidades en riesgo no hay descuento. Además, **el descuento automático nunca vende por debajo del costo**: `ExpiryDiscountCalculator.maxPercentAboveCost` calcula el mayor porcentaje que aún deja ganancia, y el descuento final es el menor entre ese y el de la escala. Por ejemplo, con precio $ 1.000 y costo $ 780 el tope es 22 %; si el producto ya se vende al costo, el tope es 0 % y decide el administrador. El administrador sí puede fijar a mano un descuento mayor; ese descuento queda marcado como manual. El detalle del módulo está en [`parte-b-vencimientos.md`](parte-b-vencimientos.md).
 
 Estas clases reciben datos y devuelven resultados, sin guardar nada ni consultar la base. Los servicios de aplicación les pasan los datos y guardan los resultados.
 
@@ -378,7 +391,7 @@ El script demo es "repetible" (`R__`): Flyway lo vuelve a aplicar cada vez que c
 | `/login` | Sí | Sí | Sí |
 | `/` | Al login | Redirige a `/pos` | Redirige a `/admin` |
 | `/pos/**` | Al login | Sí | Sí |
-| Cualquier otra (`/admin`, `/replenishment`, `/orders`, `/receiving`, `/stock`, `/discounts`, `/products`, `/suppliers`, `/settings`, `/h2-console`, pantallas futuras) | Al login | No (403) | Sí |
+| Cualquier otra (`/admin`, `/replenishment`, `/orders`, `/receiving`, `/stock`, `/discounts`, `/products`, `/suppliers`, `/settings`, `/audit`, `/h2-console`, pantallas futuras) | Al login | No (403) | Sí |
 
 La última fila es **cerrada por defecto**: una pantalla nueva queda solo para el administrador sin que nadie tenga que acordarse de protegerla. Para abrirla al cajero hay que agregarla explícitamente en `SecurityConfig`.
 
@@ -465,31 +478,62 @@ El detalle de la Parte B está en [`parte-b-ventas.md`](parte-b-ventas.md).
 
 ## 9. Tareas programadas y notificaciones
 
-El Entregable 1 define a InventIQ como un motor que decide de forma autónoma y avisa al administrador sin que tenga que revisar la aplicación. Esa parte vive en `infrastructure.scheduling` y en `AdminSummaryService`.
+El Entregable 1 define a InventIQ como un motor que decide de forma autónoma y avisa al administrador sin que tenga que revisar la aplicación. Esa parte vive en `infrastructure.scheduling` y en `AdminSummaryService`. Hay dos tareas diarias:
+
+| Tarea | Hora (Bogotá) | Llama a | Propiedad del horario |
+| --- | --- | --- | --- |
+| `ExpiryReviewJob` | 06:00 | `DiscountService.runDailyExpiryReview(hoy)` | `inventiq.scheduling.expiry-review-cron` |
+| `ReplenishmentAnalysisJob` | 06:10 | `ReplenishmentService.runReplenishmentAnalysis()` | `inventiq.scheduling.replenishment-analysis-cron` |
 
 ```mermaid
 sequenceDiagram
-    participant J as ExpiryReviewJob<br/>(06:00, Bogotá)
+    participant J1 as ExpiryReviewJob<br/>(06:00)
+    participant J2 as ReplenishmentAnalysisJob<br/>(06:10)
     participant D as DiscountServiceImpl
+    participant R as ReplenishmentServiceImpl
     participant S as AdminSummaryService
     participant N as MessageNotifier
-    J->>D: runDailyExpiryReview(hoy)
-    D-->>J: lotes cuyo descuento cambió
-    J->>S: sendExpiryReviewSummary(hoy, cambios)
-    alt hay cambios o alertas pendientes
-        S->>N: send(WhatsApp del administrador, resumen)
-        opt el envío falla
-            S->>S: alerta NOTIFICATION_FAILED
-        end
+    J1->>D: runDailyExpiryReview(hoy)
+    D-->>J1: lotes cuyo descuento cambió
+    J1->>S: sendExpiryReviewSummary(hoy, cambios)
+    S->>N: resumen de vencimientos (si hay algo que contar)
+    J2->>R: runReplenishmentAnalysis()
+    R->>R: recalcula ROP, genera borradores, reparte el presupuesto
+    R-->>J2: ReplenishmentSummary
+    J2->>S: sendReplenishmentSummary(hoy, resumen)
+    S->>N: resumen de reabastecimiento (si hubo borradores)
+    opt un envío falla
+        S->>S: alerta NOTIFICATION_FAILED
     end
 ```
 
-- **Las tareas no tienen lógica propia** (acuerdos §7): llaman al mismo servicio que usa el botón "Revisar ahora" de la pantalla de vencimientos.
-- **Se apagan con una propiedad** (`inventiq.scheduling.enabled=false`), y están apagadas en las pruebas. El horario se cambia con `inventiq.scheduling.expiry-review-cron`.
+- **Las tareas no tienen lógica propia** (acuerdos §7): llaman al mismo servicio que usan los botones "Revisar ahora" de vencimientos y "Generar borradores" de reabastecimiento. Lo programado y lo manual hacen exactamente lo mismo.
+- **Van en orden**: la revisión de vencimientos corre primero y el análisis de reabastecimiento diez minutos después, sobre el inventario ya revisado.
+- **Se apagan con una propiedad** (`inventiq.scheduling.enabled=false`), y están apagadas en las pruebas. Cada horario se cambia con su propiedad o con su variable de entorno (por ejemplo `INVENTIQ_SCHEDULING_REPLENISHMENTANALYSISCRON`), que es como se prueban en vivo sin esperar a las 06:00.
 - **Usan la fecha de Bogotá**, no la del servidor, a través del `Clock` de `ClockConfig`.
-- **Un fallo no tumba la aplicación**: queda en el log y la tarea vuelve a correr al día siguiente.
-- **El resumen al administrador** cuenta los descuentos que cambiaron y las alertas pendientes. Si no hay nada que contar, no envía nada. Si el envío falla, crea una alerta, que no se repite mientras siga abierta.
-- **Pendiente:** el análisis de reabastecimiento programado y su parte del resumen (borradores creados y pedidos aplazados) se agregan cuando exista `runReplenishmentAnalysis()` (tarea C13).
+- **Un fallo no tumba la aplicación**: queda en el log, no se envía resumen de esa tarea y la tarea vuelve a correr al día siguiente.
+- **Los resúmenes al administrador**: el de vencimientos cuenta los descuentos que cambiaron y las alertas pendientes; el de reabastecimiento, los borradores creados o ampliados y cuántos pedidos entran en el presupuesto semanal y cuántos se aplazan, e invita a revisarlos en Pedidos. Si no hay nada que contar, no se envía nada. Si el envío falla, se crea una alerta, que no se repite mientras siga abierta.
+
+### El ciclo de compra de punta a punta (HU-02)
+
+```mermaid
+flowchart LR
+    A["Análisis<br/>06:10 o botón"] --> B["Borradores<br/>uno por proveedor"]
+    B --> C{"¿Cabe en el<br/>presupuesto?"}
+    C -- "sí" --> E["Inicio del administrador<br/>Aprobar (1 clic)"]
+    C -- "no" --> F["Decidir en el pedido<br/>continuar o aplazar"]
+    F -- "continuar" --> G
+    F -- "aplazar" --> A
+    E --> G["Aprobado"]
+    G --> H["Enviar al proveedor<br/>por WhatsApp"]
+    H --> I["Recepción<br/>crea los lotes"]
+    I --> J["Venta FIFO<br/>con descuento si vence pronto"]
+```
+
+- **El análisis completo es una transacción** (`runReplenishmentAnalysis`): recalcula los puntos de reorden, crea o amplía un borrador por proveedor (y uno "por revisar" para productos sin proveedor) y reparte el presupuesto semanal entre **todos** los borradores abiertos, no solo los de hoy, con la regla `BudgetPrioritizer` (primero los que más ganancia diaria protegen).
+- **El sistema propone y el administrador decide**: ningún pedido se aprueba ni se envía solo. Un borrador aplazado, o bajo el mínimo del proveedor sin presupuesto para completarlo, muestra **Decidir** en vez de **Aprobar**, con las sugerencias para llegar al mínimo (`suggestMoqCompletion`) y el total si se aceptan.
+- **Toda decisión queda en la auditoría**: borrador creado, aplazado por presupuesto, aprobado (también cuando se continúa fuera del presupuesto), cancelado, recibido. La pantalla `/audit` la muestra con un enlace a cada pedido o lote.
+- **Las alertas se cierran solas** cuando se toma la decisión: continuar o aplazar un pedido cierra su alerta de pedido mínimo, y cancelarlo cierra todas las alertas que hablaban de él.
 
 ---
 
@@ -501,7 +545,7 @@ sequenceDiagram
 | D2 | Dominio puro con puertos | Las reglas de negocio se prueban sin Spring ni base de datos, y no dependen de la tecnología | Hay que escribir interfaces y conectarlas |
 | D3 | Entidades JPA separadas del modelo | El dominio queda libre de anotaciones y de las restricciones de JPA | Código de conversión (`fromDomain`, `toDomain`) por cada entidad |
 | D4 | H2 en archivo con migraciones Flyway | Nada que instalar; el esquema queda versionado y es igual en todos los computadores | H2 no sirve para muchos usuarios simultáneos; cambiar de motor requeriría revisar los scripts |
-| D5 | Notificador detrás de una interfaz, simulado por defecto | Se desarrolla y se prueba sin credenciales de Twilio; activar el real es cambiar una propiedad | El envío real aún no está probado de punta a punta |
+| D5 | Notificador detrás de una interfaz, simulado por defecto | Se desarrolla y se prueba sin credenciales de Twilio; activar el real es cambiar una propiedad (probado con la cuenta de prueba de Twilio en el Sprint 2) | La app sabe si Twilio aceptó el mensaje, no si WhatsApp lo entregó |
 | D6 | Spring Security con un proveedor propio y acceso cerrado por defecto | Reutiliza sesión, CSRF y filtros probados, sin duplicar la lógica de login del contrato | Hay que conocer Spring Security para cambiar las reglas |
 | D7 | Usuarios iniciales al arrancar, no en una migración | La contraseña no queda escrita en el esquema y se cambia por entorno | Si la base ya existe, cambiar la variable no cambia la contraseña |
 | D8 | La fecha se recibe como parámetro (`Clock`) | Las reglas que dependen del tiempo se prueban con fechas fijas | Hay que pasar la fecha en cada llamada |
@@ -510,6 +554,10 @@ sequenceDiagram
 | D11 | Tareas programadas apagables y sin lógica propia | Las pruebas no dependen de la hora; lo programado y lo manual hacen exactamente lo mismo | El administrador no ve en pantalla cuándo corrió la última tarea |
 | D12 | Reintento automático ante choques de concurrencia | El cajero no ve errores por una venta simultánea, y el stock nunca queda negativo | Una venta puede tardar unos milisegundos más cuando hay choque |
 | D13 | Escala de descuentos en una tabla y riesgo calculado en orden FIFO | La política del negocio se cambia en un solo lugar; el riesgo no se subestima con varios lotes | Una tabla fija no se adapta sola a cada producto |
+| D14 | El descuento automático tiene tope en el costo | El sistema nunca decide solo vender a pérdida; el administrador puede hacerlo a mano | Un lote con poco margen puede quedarse sin descuento suficiente y vencerse |
+| D15 | Análisis de reabastecimiento completo en una transacción, y todos los borradores abiertos compiten por el presupuesto | La pantalla, la tarea y el resumen ven el mismo resultado; el presupuesto se reparte con toda la información | Un análisis grande bloquea más tiempo la base (medido en NFR-01) |
+| D16 | El presupuesto es una marca del borrador y la última palabra es del administrador | No hace falta un estado nuevo en el pedido; el sistema no frena una compra urgente | Se puede comprar por encima del presupuesto si el administrador lo decide (queda en la auditoría) |
+| D17 | Fuentes y estilos servidos por la propia aplicación | Las pantallas funcionan sin internet y se ven igual en todos los computadores | El JAR pesa unos 100 KB más |
 
 ---
 
@@ -530,11 +578,25 @@ Todas estas comprobaciones corren con `./mvnw verify` y en el CI, en cada pull r
 | Historias de usuario de punta a punta | `Us03BarcodeSaleAcceptanceTest`, `Us04DynamicDiscountAcceptanceTest` (pantalla → servicio → base de datos) |
 | Ventas simultáneas | `RetryOnConflictTest` |
 | Descuentos por vencimiento | `ExpiryRiskCalculatorTest`, `ExpiryDiscountScaleTest`, `ExpiryDiscountCalculatorTest`, `DailyExpiryReviewTest`, `ManualDiscountTest` |
-| Twilio y resumen al administrador | `TwilioMessageNotifierTest` (Twilio simulado, sin red), `TwilioNotifierWiringTest`, `AdminSummaryServiceTest`, `ExpiryReviewJobTest` |
+| Twilio, tareas programadas y resúmenes | `TwilioMessageNotifierTest` (Twilio simulado, sin red), `TwilioNotifierWiringTest`, `AdminSummaryServiceTest`, `ExpiryReviewJobTest`, `ReplenishmentAnalysisJobTest` |
+| Reabastecimiento, mínimo y presupuesto | `ReplenishmentServiceImplTest`, `ReplenishmentControllerTest`, `MoqSuggestionsInOrderTest` |
+| Decisiones sobre pedidos | `PurchaseOrderTest`, `OrderBudgetDecisionTest`, `OrderBudgetScreenTest`, `OrderCancellationTest`, `OrderCancelScreenTest`, `PendingDraftsTest` |
+| Auditoría, inicio y alertas | `AuditQueryServiceImplTest`, `AuditScreenTest`, `AdminDashboardServiceImplTest`, `AdminHomeScreenTest`, `AlertActionsTest`, `EntityLinksTest`, `FormatsTest` |
 | Páginas de error | `ErrorPagesTest` |
 | Pantallas | Una prueba con MockMvc por pantalla (`*ScreenTest`, `ReplenishmentControllerTest`, `AdminHomeControllerTest`, `LayoutTest`) |
 | Ninguna prueba envía mensajes reales | El `pom.xml` fija `inventiq.notifier=log` para todas las pruebas, aunque la terminal tenga cargadas las variables de Twilio |
 | Datos de la demo | `DemoDataTest`, `DemoUsersScriptTest` |
+
+### Requisitos no funcionales medidos
+
+| Requisito | Meta | Cómo se mide | Resultado |
+| --- | --- | --- | --- |
+| NFR-01 Rendimiento | Análisis completo de 1.000 productos en menos de 1,5 s | `ReplenishmentPerformanceTest`: crea 1.000 productos con historial de ventas, todos bajo su punto de reorden, y mide `runReplenishmentAnalysis()` contra H2 | Pasa, con poco margen: en un computador de desarrollo con otros programas abiertos una corrida dio 1.588 ms y falló, y repetida sin esa carga pasó. Ver [pendientes](#12-pendientes) |
+| NFR-02 Usabilidad | Aprobar un pedido en 3 clics o menos | `Nfr02ApprovalClicksTest`: cada petición de la prueba es un clic en la pantalla | **1 clic** desde el inicio del administrador |
+| NFR-03 Seguridad | El cajero no entra a ninguna pantalla del administrador | `AccessRulesTest`, con todas las rutas para los dos roles | Cumple: 403 en todas |
+| NFR-05 Instalación | Arranca sin configurar nada | Las pruebas arrancan sin variables de entorno; el notificador por defecto es el del log | Cumple: solo hace falta Java 21 |
+
+Las pruebas de NFR-01 y NFR-02 corren en cada `verify`, así que un cambio que empeore el rendimiento o agregue clics hace fallar el build.
 
 El CI (GitHub Actions, check **Build y pruebas**) además guarda el reporte de cobertura (`reporte-jacoco`) y el ejecutable (`inventiq-jar`). La rama `main` está protegida: los cambios entran solo por pull request aprobado y con el CI en verde.
 
@@ -542,11 +604,12 @@ El CI (GitHub Actions, check **Build y pruebas**) además guarda el reporte de c
 
 ## 12. Pendientes
 
-- **Análisis de reabastecimiento programado** y su parte del resumen al administrador (C13, A14 y A16).
-- **Presupuesto en el flujo (FR-06):** priorizar al generar los borradores y mostrar qué se aplaza (C10), y la opción de continuar o aplazar en el pedido (D10).
-- **Pedido mínimo (FR-05):** ver y aceptar las sugerencias al abrir un borrador (C11).
-- **Auditoría (FR-11):** pantalla para consultarla (D9).
-- **Cancelar pedidos** desde la pantalla (D11).
-- **NFR-01 y NFR-02:** medir el análisis con 1.000 productos (C12) y los clics para aprobar un pedido (D13).
-- **Nombre de la capa de presentación:** unificar `web` y `presentation` en un solo paquete, según los acuerdos del equipo.
+Lo que queda fuera de la Entrega 3, o con riesgo conocido:
+
+- **Margen de NFR-01:** el análisis de 1.000 productos tarda cerca del límite de 1,5 s en un computador de desarrollo, y la prueba mide tiempo real, así que puede fallar si el equipo está ocupado. Opciones: hacer una corrida de calentamiento antes de medir, o medir NFR-01 aparte del `verify`.
+- **Confirmación de entrega de WhatsApp:** Twilio responde que aceptó el mensaje, pero la entrega al teléfono se sabe después. La app no escucha esos avisos de estado, así que un mensaje aceptado que WhatsApp no entrega no crea la alerta `NOTIFICATION_FAILED`.
+- **Cuenta de prueba de Twilio:** solo envía plantillas fijas y solo a números unidos a la prueba. Para enviar el texto real a cualquier proveedor hace falta una cuenta paga y un remitente de WhatsApp aprobado; el código no cambia.
+- **Nombre de la capa de presentación:** unificar `web` y `presentation` en un solo paquete, según los acuerdos del equipo (A18).
 - **Gestión de usuarios:** hoy solo existen los dos usuarios iniciales; no hay pantalla para crear usuarios ni para cambiar contraseñas.
+- **Historial de las tareas:** el administrador no ve en pantalla cuándo corrió la última tarea programada; solo queda en el log y, si hubo cambios, en la auditoría.
+- **Una sola sucursal y pocos usuarios a la vez:** consecuencia de H2 en archivo (D4).
