@@ -147,15 +147,24 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
     /**
      * Sugiere productos del mismo proveedor para llegar a su pedido mínimo. Solo sugiere: para
      * aceptarlos, la pantalla edita las líneas del pedido. Si el presupuesto semanal no alcanza,
-     * no sugiere nada y deja una alerta para que el administrador decida.
+     * no sugiere nada y deja una alerta para que el administrador decida (una sola mientras siga
+     * abierta).
+     * <p>
+     * La pantalla del pedido lo llama cada vez que se abre, así que no escribe en la auditoría:
+     * la sugerencia queda registrada una sola vez, cuando el análisis crea o amplía el borrador.
      */
     @Override
     @Transactional
     public List<OrderLineSuggestion> suggestMoqCompletion(Long orderId) {
-        PurchaseOrder order = findOrder(orderId);
+        return moqCompletion(findOrder(orderId), false);
+    }
+
+    private List<OrderLineSuggestion> moqCompletion(PurchaseOrder order, boolean recordInAudit) {
+        Long orderId = order.getId();
         Optional<Supplier> supplier = order.getSupplierId() == null ? Optional.empty()
                 : suppliers.findById(order.getSupplierId());
-        if (supplier.isEmpty()) {
+        // Sin proveedor o sin pedido mínimo no hay nada que completar.
+        if (supplier.isEmpty() || !supplier.get().hasMinimumOrder()) {
             return List.of();
         }
         Settings config = settings.get();
@@ -177,7 +186,7 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
         if (result.blockedByBudget()) {
             alerts.raise(AlertType.ORDER_BELOW_MOQ_NO_BUDGET, "El pedido a " + supplier.get().getName()
                     + " no llega al mínimo y el presupuesto no alcanza", "PurchaseOrder", orderId);
-        } else if (!result.suggestions().isEmpty()) {
+        } else if (recordInAudit && !result.suggestions().isEmpty()) {
             audit.record(AuditAction.MOQ_SUGGESTION_MADE, "PurchaseOrder", orderId,
                     result.suggestions().size() + " productos sugeridos por " + result.extraCost(), null);
         }
@@ -226,12 +235,17 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
     /**
      * Los tres pasos en una sola transacción. Todos los borradores abiertos compiten por el
      * presupuesto, no solo los de hoy: si no caben, los menos rentables quedan aplazados.
+     * De cada borrador creado o ampliado deja en la auditoría la sugerencia para llegar al
+     * pedido mínimo, o la alerta si el presupuesto no alcanza para completarlo.
      */
     @Override
     @Transactional
     public ReplenishmentSummary runReplenishmentAnalysis() {
         int updated = recalculateReorderPoints().size();
         List<PurchaseOrder> drafts = generateDraftOrders();
+        for (PurchaseOrder draft : drafts) {
+            moqCompletion(draft, true);
+        }
         List<Long> openDrafts = orders.findByStatus(OrderStatus.DRAFT).stream()
                 .map(PurchaseOrder::getId).toList();
         BudgetResult budget = prioritizeUnderBudget(openDrafts, settings.get().getWeeklyBudget());

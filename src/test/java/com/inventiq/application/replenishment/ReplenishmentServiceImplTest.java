@@ -165,6 +165,50 @@ class ReplenishmentServiceImplTest {
     }
 
     @Test
+    void openingTheOrderAgainDoesNotRepeatTheSuggestionInTheAudit() {
+        // Las sugerencias se calculan cada vez que se abre el pedido, pero no son una decisión
+        // nueva: la auditoría no debe crecer con cada visita.
+        suppliers.add(new Supplier(3L, "Nutresa", "+573005550002", 3, new BigDecimal("500000"), null, true));
+        products.save(product(2L, 3L, 0));
+        sell(2L, 3, 1, 30);
+        PurchaseOrder draft = draft(3L, 1L, 160, "2500");
+
+        service.suggestMoqCompletion(draft.getId());
+        service.suggestMoqCompletion(draft.getId());
+
+        assertEquals(0, moqSuggestionsInTheAudit());
+    }
+
+    @Test
+    void theAnalysisRecordsTheSuggestionOnceForEachNewDraft() {
+        // El proveedor 3 pide 500.000. El producto 1 está bajo su ROP y el 2 vende 3 por día:
+        // el análisis crea el borrador y deja una sola entrada con la sugerencia del mínimo.
+        suppliers.add(new Supplier(3L, "Nutresa", "+573005550002", 3, new BigDecimal("500000"), null, true));
+        products.save(productWithStock(1L, 3L, 10, 5));
+        products.save(productWithStock(2L, 3L, 0, 200));
+        sell(1L, 2, 1, 30);
+        sell(2L, 3, 1, 30);
+
+        PurchaseOrder draft = service.runReplenishmentAnalysis().drafts().get(0);
+        service.suggestMoqCompletion(draft.getId());
+
+        assertEquals(1, moqSuggestionsInTheAudit());
+    }
+
+    @Test
+    void aSupplierWithoutMinimumGetsNoSuggestions() {
+        products.save(product(2L, 1L, 0));
+        sell(2L, 3, 1, 30);
+        PurchaseOrder draft = draft(1L, 1L, 10, "2500");
+
+        assertTrue(service.suggestMoqCompletion(draft.getId()).isEmpty());
+    }
+
+    private long moqSuggestionsInTheAudit() {
+        return auditLogs.all().stream().filter(e -> e.action() == AuditAction.MOQ_SUGGESTION_MADE).count();
+    }
+
+    @Test
     void underBudgetTheMostProfitableDraftGoesFirstAndTheOtherIsDeferred() {
         // Dos borradores de 230.000 y presupuesto de 300.000: solo cabe uno. Gana el del
         // producto 2, que se vende 5 por día con margen de 700; el producto 1 no se vende.
