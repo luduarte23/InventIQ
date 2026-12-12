@@ -108,7 +108,7 @@ La aplicación se empaqueta como un único JAR autocontenido (`inventiq.jar`) qu
 | Base de datos | H2 embebida, guardada en archivo; esquema con migraciones versionadas de Flyway                                                          |
 | Autenticación | Spring Security: por sesión, restringida por rol (Administrador / Cajero), contraseñas con hash BCrypt                                   |
 | API externa   | WhatsApp con Twilio, detrás de la interfaz `MessageNotifier`. Por defecto los mensajes se escriben en el log; ver [WhatsApp con Twilio]  | (#whatsapp-con-twilio)                                                                                                                                     |            
-| Pruebas       | JUnit, MockMvc con Spring Security Test, ArchUnit 1.5 y JaCoCo 0.8.16 (el build falla si la cobertura del dominio baja del 80 %)         |
+| Pruebas       | JUnit, MockMvc con Spring Security Test, ArchUnit 1.5 y JaCoCo 0.8.16 (el build falla si la cobertura del dominio y de la aplicación baja del 80 %)         |
 | CI            | GitHub Actions: `./mvnw verify` en cada pull request y en cada push a `main`; guarda el reporte de cobertura y el JAR ejecutable         |
 
 ---
@@ -282,7 +282,7 @@ Todas las pantallas comparten un menú que solo muestra los enlaces del rol con 
 ./mvnw test                                        # todas las pruebas
 ./mvnw test -Dtest=FifoAllocatorTest               # una clase
 ./mvnw test -Dtest=FifoAllocatorTest#methodName    # un método
-./mvnw verify                                      # pruebas + cobertura del dominio + reglas de arquitectura
+./mvnw verify                                      # pruebas + cobertura de la lógica de negocio + reglas de arquitectura
 ```
 
 En PowerShell, usa `.\mvnw.cmd` y pon entre comillas el parámetro `-Dtest`: `.\mvnw.cmd test "-Dtest=FifoAllocatorTest"`.
@@ -291,7 +291,7 @@ El reporte de cobertura se genera en `target/site/jacoco/index.html`. El CI tamb
 
 - Las reglas de negocio (paquete `domain`) se prueban sin Spring ni base de datos.
 - Las pruebas usan una base H2 en memoria (perfil `test`), así que no tocan `./data` y se pueden ejecutar con la aplicación corriendo.
-- `./mvnw verify` falla si la cobertura de líneas del paquete `domain` baja del 80 %.
+- `./mvnw verify` falla si la cobertura de líneas o de ramas de los paquetes `domain` y `application` (la lógica de negocio) baja del 80 %.
 - Una prueba de ArchUnit falla si el dominio importa Spring, JPA o Twilio, si llama a `LocalDate.now()` o `Instant.now()`, o si una capa depende de otra en la dirección equivocada.
 
 ### Pruebas de seguridad

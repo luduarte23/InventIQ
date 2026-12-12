@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.inventiq</groupId>
 	<artifactId>inventiq</artifactId>
-	<version>0.2.0</version>
+	<version>1.0.0</version>
 	<name/>
 	<description/>
 	<url/>
@@ -152,7 +152,7 @@
 							<goal>report</goal>
 						</goals>
 					</execution>
-					<!-- 3. En verify: falla el build si el dominio baja del 80% de líneas (NFR-04) -->
+					<!-- 3. En verify: falla el build si la lógica de negocio (dominio y aplicación) baja del 80% de líneas o de ramas (NFR-04) -->
 					<execution>
 						<id>check</id>
 						<goals>
@@ -161,6 +161,7 @@
 						<configuration>
 							<includes>
 								<include>com/inventiq/domain/**</include>
+								<include>com/inventiq/application/**</include>
 							</includes>
 							<rules>
 								<rule>
@@ -168,6 +169,11 @@
 									<limits>
 										<limit>
 											<counter>LINE</counter>
+											<value>COVEREDRATIO</value>
+											<minimum>0.80</minimum>
+										</limit>
+										<limit>
+											<counter>BRANCH</counter>
 											<value>COVEREDRATIO</value>
 											<minimum>0.80</minimum>
 										</limit>

@@ -1,6 +1,6 @@
 # Arquitectura de InventIQ
 
-> **Estado:** Entrega 3. Este documento describe la arquitectura **tal como está construida** en `main`, con todo el trabajo del Sprint 2 de las cuatro partes. La versión del Incremento 1 es la etiqueta `v0.2`; la de la Entrega 3 será `v1.0`.
+> **Estado:** Entrega 3. Este documento describe la arquitectura **tal como está construida** en `main`, con todo el trabajo del Sprint 2 de las cuatro partes. La versión del Incremento 1 es la etiqueta `v0.2`; la de la Entrega 3 es `v1.0.0`.
 > La arquitectura planeada está en la Entrega 1; aquí se muestra cómo se llevó al código, cómo se verifica y qué queda fuera.
 
 Contenido:
@@ -570,7 +570,7 @@ Todas estas comprobaciones corren con `./mvnw verify` y en el CI, en cada pull r
 | Dirección de las dependencias entre capas | `ArchitectureTest` (ArchUnit) |
 | El dominio no importa Spring, JPA, Hibernate ni Twilio | `ArchitectureTest` |
 | El dominio no lee el reloj del sistema | `ArchitectureTest` |
-| Las reglas del dominio están probadas | JaCoCo: el build falla si la cobertura de líneas de `domain` baja del 80 % |
+| La lógica de negocio está probada | JaCoCo: el build falla si la cobertura de líneas o de ramas de `domain` y `application` baja del 80 % (hoy 99,0 % y 94,4 %) |
 | Reglas y entidades del dominio | Pruebas unitarias en `domain`, sin Spring |
 | Servicios de aplicación | Pruebas con los repositorios en memoria (`fakes`) |
 | Mapeo a la base de datos | Pruebas de persistencia con H2 en memoria (`infrastructure.persistence`) |
@@ -609,7 +609,7 @@ Lo que queda fuera de la Entrega 3, o con riesgo conocido:
 - **Margen de NFR-01:** el análisis de 1.000 productos tarda cerca del límite de 1,5 s en un computador de desarrollo, y la prueba mide tiempo real, así que puede fallar si el equipo está ocupado. Opciones: hacer una corrida de calentamiento antes de medir, o medir NFR-01 aparte del `verify`.
 - **Confirmación de entrega de WhatsApp:** Twilio responde que aceptó el mensaje, pero la entrega al teléfono se sabe después. La app no escucha esos avisos de estado, así que un mensaje aceptado que WhatsApp no entrega no crea la alerta `NOTIFICATION_FAILED`.
 - **Cuenta de prueba de Twilio:** solo envía plantillas fijas y solo a números unidos a la prueba. Para enviar el texto real a cualquier proveedor hace falta una cuenta paga y un remitente de WhatsApp aprobado; el código no cambia.
-- **Nombre de la capa de presentación:** unificar `web` y `presentation` en un solo paquete, según los acuerdos del equipo (A18).
+- **Nombre de la capa de presentación (A18, aplazado):** unificar `web` y `presentation` en un solo paquete, según los acuerdos del equipo. Se aplazó para no mover paquetes el día antes de la entrega; las dos cuentan como presentación y `ArchitectureTest` las trata igual.
 - **Gestión de usuarios:** hoy solo existen los dos usuarios iniciales; no hay pantalla para crear usuarios ni para cambiar contraseñas.
 - **Historial de las tareas:** el administrador no ve en pantalla cuándo corrió la última tarea programada; solo queda en el log y, si hubo cambios, en la auditoría.
 - **Una sola sucursal y pocos usuarios a la vez:** consecuencia de H2 en archivo (D4).
