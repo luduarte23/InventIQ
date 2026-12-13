@@ -199,7 +199,7 @@ class OrderBudgetDecisionTest {
 
     @Test
     void continuingApprovesTheDraftAuditsItAndClosesItsAlert() {
-        PurchaseOrder order = draft();
+        PurchaseOrder order = draftWithoutMinimum();
         order.deferByBudget();
         orders.save(order);
         Alert alert = moqAlertFor(order);
@@ -213,6 +213,26 @@ class OrderBudgetDecisionTest {
         assertEquals(AuditAction.ORDER_APPROVED, entry.action());
         assertEquals(ADMIN, entry.actorUserId());
         assertTrue(entry.details().startsWith("Continuar con el borrador"));
+    }
+
+    @Test
+    void reachingTheMinimumByEditingTheLinesClosesTheAlert() {
+        // Café pide 600.000 y va en 450.000: con 40 unidades de 15.000 llega justo.
+        PurchaseOrder order = draft();
+        Alert alert = moqAlertFor(order);
+
+        service.updateOrderLines(order.getId(), List.of(new OrderLineEdit(60L, 40, false)));
+
+        assertTrue(alerts.findById(alert.getId()).orElseThrow().isResolved());
+        assertFalse(service.isBelowMinimum(order.getId()));
+    }
+
+    @Test
+    void aDraftBelowTheSupplierMinimumCannotContinueEither() {
+        PurchaseOrder order = draft();
+
+        assertThrows(IllegalStateException.class, () -> service.continueDespiteBudget(order.getId(), ADMIN));
+        assertEquals(OrderStatus.DRAFT, service.getOrder(order.getId()).getStatus());
     }
 
     @Test

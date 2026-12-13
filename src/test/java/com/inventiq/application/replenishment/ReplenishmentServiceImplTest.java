@@ -1,6 +1,7 @@
 package com.inventiq.application.replenishment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.inventiq.application.purchasing.DatabaseAlertService;
@@ -147,20 +148,45 @@ class ReplenishmentServiceImplTest {
 
         List<OrderLineSuggestion> suggestions = service.suggestMoqCompletion(draft.getId());
 
-        // Faltan 100.000 y el producto 2 cuesta 2.300: 44 unidades, tope de 21 (3 por día x 7).
+        // Faltan 100.000 y el producto 2 cuesta 2.300: la regla sugiere 21 (3 por día x 7) y,
+        // como con eso no llega, se sube hasta 44 unidades (101.200) para alcanzar el mínimo.
         assertEquals(1, suggestions.size());
-        assertEquals(21, suggestions.get(0).suggestedQuantity());
+        assertEquals(44, suggestions.get(0).suggestedQuantity());
     }
 
     @Test
-    void withoutBudgetToReachTheMinimumItSuggestsNothingAndRaisesAnAlert() {
+    void ifEveryProductIsAlreadyInTheOrderItRaisesTheFastestOneToReachTheMinimum() {
+        // Como Café Premium: pide 600.000, solo tiene 2 productos y ambos ya están en el pedido.
+        suppliers.add(new Supplier(6L, "Café", "+573005550006", 3, new BigDecimal("600000"), null, true));
+        products.save(new Product(60L, "6001", "Café de origen", new BigDecimal("32000"),
+                new BigDecimal("24950"), false, 6L, 2, 0, true, 0L));
+        products.save(new Product(61L, "6002", "Café molido", new BigDecimal("18000"),
+                new BigDecimal("14050"), false, 6L, 2, 0, true, 0L));
+        sell(61L, 3, 1, 30);
+        PurchaseOrder draft = orders.save(new PurchaseOrder(null, 6L, OrderStatus.DRAFT, false, false, NOW,
+                null, null, null, List.of(
+                        new PurchaseOrderLine(null, null, 60L, 10, 0, new BigDecimal("24950"), false),
+                        new PurchaseOrderLine(null, null, 61L, 21, 0, new BigDecimal("14050"), true))));
+
+        List<OrderLineSuggestion> suggestions = service.suggestMoqCompletion(draft.getId());
+
+        // Va en 544.550 y faltan 55.450: 4 molidos más (56.200). La línea queda en 25.
+        assertEquals(1, suggestions.size());
+        assertEquals(61L, suggestions.get(0).productId());
+        assertEquals(25, suggestions.get(0).suggestedQuantity());
+        assertEquals(0, new BigDecimal("56200").compareTo(suggestions.get(0).lineCost()));
+    }
+
+    @Test
+    void withoutBudgetToReachTheMinimumItStillSuggestsAndRaisesAnAlert() {
         suppliers.add(new Supplier(3L, "Nutresa", "+573005550002", 3, new BigDecimal("500000"), null, true));
         products.save(product(2L, 3L, 0));
         sell(2L, 3, 1, 30);
         settings.save(Settings.withDefaults(new BigDecimal("400000"), "+573001234567"));
         PurchaseOrder draft = draft(3L, 1L, 160, "2500");
 
-        assertTrue(service.suggestMoqCompletion(draft.getId()).isEmpty());
+        // El presupuesto es una guía: sugiere igual y avisa que completarlo se pasa.
+        assertFalse(service.suggestMoqCompletion(draft.getId()).isEmpty());
         assertEquals(AlertType.ORDER_BELOW_MOQ_NO_BUDGET, alerts.findUnresolved().get(0).getType());
     }
 

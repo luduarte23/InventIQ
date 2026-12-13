@@ -76,12 +76,13 @@ class OrderBudgetScreenTest {
     }
 
     @Test
-    void theOrderOffersBothOptionsInsteadOfApprove() throws Exception {
+    void theOrderOffersToApproveAnywayOrDefer() throws Exception {
+        // Presupuesto 0 en la base de pruebas: el pedido de 20.000 se pasa, pero llega al mínimo.
         mockMvc.perform(get("/orders/" + orderId).with(TestUsers.admin()))
                 .andExpect(content().string(containsString("Decidir el pedido")))
-                .andExpect(content().string(containsString("Continuar con el borrador")))
+                .andExpect(content().string(containsString("Aprobar igual")))
                 .andExpect(content().string(containsString("Aplazar al siguiente periodo")))
-                .andExpect(content().string(not(containsString("/orders/" + orderId + "/approve"))));
+                .andExpect(content().string(containsString("/orders/" + orderId + "/approve")));
     }
 
     @Test
@@ -95,7 +96,7 @@ class OrderBudgetScreenTest {
         assertTrue(alerts.findById(alert.getId()).orElseThrow().isResolved());
         mockMvc.perform(get("/orders/" + orderId).with(TestUsers.admin()))
                 .andExpect(content().string(containsString("Este pedido está aplazado")))
-                .andExpect(content().string(containsString("Continuar con el borrador")));
+                .andExpect(content().string(containsString("Aprobar igual")));
         // Este proveedor no pide mínimo: abrir el pedido de nuevo no crea otra alerta.
         assertTrue(alerts.findUnresolved().stream().noneMatch(a -> a.isAbout("PurchaseOrder", orderId)));
     }
@@ -111,4 +112,4 @@ class OrderBudgetScreenTest {
                 .andExpect(content().string(containsString("Enviar al proveedor")))
                 .andExpect(content().string(not(containsString("Decidir el pedido"))));
     }
-}
+}

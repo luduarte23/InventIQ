@@ -56,6 +56,8 @@
     <th:block th:if="${suggestions != null and !suggestions.isEmpty()}">
         <h2>Para llegar al pedido mínimo</h2>
         <p class="mensaje aviso" th:text="${'Este pedido no llega al mínimo del proveedor. Si se agregan todas las sugerencias, queda en ' + @formats.pesos(suggestedTotal) + '.'}"></p>
+        <p class="mensaje aviso" th:if="${suggestedTotal.compareTo(remainingBudget) > 0}"
+           th:text="${'Ojo: con las sugerencias se pasa de lo que queda del presupuesto de la semana (' + @formats.pesos(remainingBudget) + '). Igual se puede aprobar.'}"></p>
         <div class="tabla-scroll">
             <table>
                 <thead>
@@ -105,12 +107,18 @@
             Este pedido no cabe en lo que queda del presupuesto de la semana
             (<span th:text="${@formats.pesos(remainingBudget)}">$ 200.000</span>). Puedes aprobarlo igual
             o aplazarlo: el próximo análisis de reabastecimiento lo vuelve a evaluar.</p>
-        <p class="mensaje aviso" th:if="${belowMinimum or !overBudget}">
-            Este pedido no llega al mínimo del proveedor, así que no se aprueba directo. Agrega productos
-            (las sugerencias de arriba ayudan a llegar) o decide: continuar igual o aplazarlo.</p>
+        <p class="mensaje aviso" th:if="${belowMinimum}">
+            Este pedido no llega al mínimo del proveedor
+            (<span th:text="${minimumShortfall}">mínimo $ 600.000, va en $ 544.550, faltan $ 55.450</span>),
+            así que no se puede aprobar. Agrega productos (las sugerencias de arriba ayudan a llegar)
+            o aplázalo.</p>
+        <p class="mensaje aviso" th:if="${!belowMinimum and !overBudget}">
+            El análisis marcó este pedido para revisar el presupuesto. Puedes aprobarlo o aplazarlo.</p>
         <div class="acciones">
-            <form method="post" th:action="@{/orders/{id}/continue(id=${order.id})}">
-                <button type="submit">Continuar con el borrador (aprobar igual)</button>
+            <!-- Llega al mínimo: se aprueba aunque se pase del presupuesto (es una guía). -->
+            <form method="post" th:action="@{/orders/{id}/approve(id=${order.id})}" th:unless="${belowMinimum}">
+                <input type="hidden" name="back" th:value="${'/orders/' + order.id}">
+                <button type="submit" class="exito" th:text="${overBudget} ? 'Aprobar igual' : 'Aprobar'">Aprobar igual</button>
             </form>
             <form method="post" th:action="@{/orders/{id}/defer(id=${order.id})}">
                 <button type="submit" class="secundario">Aplazar al siguiente periodo</button>

@@ -333,7 +333,12 @@ public class PurchasingServiceImpl implements PurchasingService {
                         edit.quantityOrdered(), 0, product.getUnitCost(), edit.addedByMoq()));
             }
         }
-        return orders.save(order);
+        PurchaseOrder saved = orders.save(order);
+        // Si con los cambios ya llega al mínimo, la alerta "bajo el mínimo" deja de aplicar.
+        if (saved.getSupplierId() != null && missingMinimum(saved) == null) {
+            resolveMoqAlerts(orderId);
+        }
+        return saved;
     }
 
     @Override
@@ -349,7 +354,7 @@ public class PurchasingServiceImpl implements PurchasingService {
         if (minimum != null) {
             throw new IllegalStateException("El pedido #" + orderId + " no llega al mínimo de "
                     + supplierOf(order).getName() + " (" + minimum + "): agrega productos con las "
-                    + "sugerencias o decide en el pedido si continuar o aplazarlo");
+                    + "sugerencias o aplázalo");
         }
         // El presupuesto es una guía, no un tope: el administrador puede aprobar aunque se pase.
         // En ese caso queda dicho en la auditoría y se quita la marca de aplazado.
@@ -428,6 +433,14 @@ public class PurchasingServiceImpl implements PurchasingService {
 
     @Override
     @Transactional(readOnly = true)
+    public String minimumShortfall(Long orderId) {
+        PurchaseOrder order = getOrder(orderId);
+        return order.getStatus() == OrderStatus.DRAFT && order.getSupplierId() != null
+                ? missingMinimum(order) : null;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean isBelowMinimum(Long orderId) {
         PurchaseOrder order = getOrder(orderId);
         return order.getStatus() == OrderStatus.DRAFT && order.getSupplierId() != null
@@ -443,11 +456,13 @@ public class PurchasingServiceImpl implements PurchasingService {
         if (supplier.getMinOrderAmount() != null
                 && order.getTotalCost().compareTo(supplier.getMinOrderAmount()) < 0) {
             return "mínimo " + Pesos.format(supplier.getMinOrderAmount()) + ", va en "
-                    + Pesos.format(order.getTotalCost());
+                    + Pesos.format(order.getTotalCost()) + ", faltan "
+                    + Pesos.format(supplier.getMinOrderAmount().subtract(order.getTotalCost()));
         }
         int units = order.getLines().stream().mapToInt(PurchaseOrderLine::getQuantityOrdered).sum();
         if (supplier.getMinOrderUnits() != null && units < supplier.getMinOrderUnits()) {
-            return "mínimo " + supplier.getMinOrderUnits() + " unidades, va en " + units;
+            return "mínimo " + supplier.getMinOrderUnits() + " unidades, va en " + units + ", faltan "
+                    + (supplier.getMinOrderUnits() - units);
         }
         return null;
     }
@@ -484,6 +499,13 @@ public class PurchasingServiceImpl implements PurchasingService {
     public PurchaseOrder continueDespiteBudget(Long orderId, Long adminUserId) {
         PurchaseOrder order = getOrder(orderId);
         supplierOf(order);
+        // Pasarse del presupuesto se permite; quedar por debajo del mínimo del proveedor, no.
+        String minimum = missingMinimum(order);
+        if (minimum != null) {
+            throw new IllegalStateException("El pedido #" + orderId + " no llega al mínimo de "
+                    + supplierOf(order).getName() + " (" + minimum + "): agrega las sugerencias "
+                    + "o aplázalo");
+        }
         order.continueDespiteBudget(Instant.now(clock));
         PurchaseOrder saved = orders.save(order);
         audit.record(AuditAction.ORDER_APPROVED, "PurchaseOrder", orderId,
