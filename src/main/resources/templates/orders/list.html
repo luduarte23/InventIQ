@@ -30,19 +30,22 @@
                 <td>
                     <span class="etiqueta" th:classappend="${@formats.tonoEstado(o.status)}"
                           th:text="${@formats.estado(o.status)}">Borrador</span>
-                    <span class="etiqueta ambar" th:if="${o.deferredByBudget}">Fuera del presupuesto</span>
+                    <span class="etiqueta ambar" th:if="${overBudget.contains(o.id)}">Fuera del presupuesto</span>
+                    <span class="etiqueta ambar" th:if="${belowMinimum.contains(o.id)}">Bajo el mínimo</span>
                 </td>
                 <td class="dinero" th:text="${@formats.pesos(o.totalCost)}">$ 21.000</td>
                 <td>
                     <div class="acciones">
                         <a class="boton contorno" th:href="@{/orders/{id}(id=${o.id})}">Ver</a>
-                        <!-- NFR-02: aprobar desde la lista, sin entrar al detalle. -->
+                        <!-- NFR-02: aprobar desde la lista, sin entrar al detalle. El presupuesto
+                             no es un tope: fuera de él también se puede aprobar ("Aprobar igual"). -->
                         <form method="post" th:action="@{/orders/{id}/approve(id=${o.id})}"
-                              th:if="${o.status.name() == 'DRAFT' and !o.deferredByBudget}">
-                            <button type="submit" class="exito">Aprobar</button>
+                              th:if="${o.status.name() == 'DRAFT' and o.supplierId != null and !belowMinimum.contains(o.id)}">
+                            <button type="submit" class="exito"
+                                    th:text="${overBudget.contains(o.id)} ? 'Aprobar igual' : 'Aprobar'">Aprobar</button>
                         </form>
-                        <!-- Fuera del presupuesto: se decide en el detalle (continuar o aplazar, D10). -->
-                        <a class="boton atencion" th:if="${o.status.name() == 'DRAFT' and o.deferredByBudget}"
+                        <!-- Fuera del presupuesto o bajo el mínimo: en el detalle se puede aplazar (D10). -->
+                        <a class="boton atencion" th:if="${o.status.name() == 'DRAFT' and needsDecision.contains(o.id)}"
                            th:href="@{/orders/{id}(id=${o.id})}">Decidir</a>
                     </div>
                 </td>

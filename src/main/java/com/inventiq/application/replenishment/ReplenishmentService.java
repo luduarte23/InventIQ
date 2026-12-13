@@ -17,6 +17,9 @@ public interface ReplenishmentService {
     /** FR-04: un DRAFT por proveedor + uno "por revisar". También lo invoca el scheduler. */
     List<PurchaseOrder> generateDraftOrders();
 
+    /** Pone al día los borradores abiertos para un producto que se acaba de editar. */
+    List<PurchaseOrder> refreshDraftsFor(Long productId);
+
     /** FR-05: solo sugiere. Para aceptar, la UI llama a PurchasingService.updateOrderLines (§6.4.1). */
     List<OrderLineSuggestion> suggestMoqCompletion(Long orderId);
 

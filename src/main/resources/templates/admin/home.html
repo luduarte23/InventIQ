@@ -60,14 +60,17 @@
                                 <a th:href="@{/orders/{id}(id=${d.orderId()})}"
                                    th:text="${'#' + d.orderId() + ' ' + d.supplierName()}">#4 Alpina</a>
                                 <br><small th:text="${d.productCount() + ' productos'}">3 productos</small>
-                                <br><span class="etiqueta ambar" th:if="${d.needsBudgetDecision()}">Requiere decisión</span>
+                                <br><span class="etiqueta ambar" th:if="${d.belowMinimum()}">Bajo el mínimo</span>
+                                <span class="etiqueta ambar" th:if="${d.needsBudgetDecision() and !d.belowMinimum()}">Fuera del presupuesto</span>
                             </td>
                             <td class="dinero" th:text="${@formats.pesos(d.totalCost())}">$ 21.000</td>
                             <td>
+                                <!-- El presupuesto no es un tope: también se aprueba fuera de él. -->
                                 <form method="post" th:action="@{/orders/{id}/approve(id=${d.orderId()})}"
-                                      th:unless="${d.needsBudgetDecision()}">
+                                      th:unless="${d.belowMinimum()}">
                                     <input type="hidden" name="back" value="/admin">
-                                    <button type="submit" class="exito">Aprobar</button>
+                                    <button type="submit" class="exito"
+                                            th:text="${d.needsBudgetDecision()} ? 'Aprobar igual' : 'Aprobar'">Aprobar</button>
                                 </form>
                                 <a class="boton atencion" th:if="${d.needsBudgetDecision()}"
                                    th:href="@{/orders/{id}(id=${d.orderId()})}">Decidir</a>

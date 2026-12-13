@@ -5,6 +5,7 @@
 // PurchasingService.java
 package com.inventiq.application.purchasing;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import com.inventiq.domain.model.Batch;
@@ -40,6 +41,15 @@ public interface PurchasingService {
     PurchaseOrder closeOrder(Long orderId, Long adminUserId);
 
     boolean needsBudgetDecision(Long orderId);
+
+    /** Borrador que no cabe en lo que queda del presupuesto de la semana (o que el análisis aplazó). */
+    boolean isOverBudget(Long orderId);
+
+    /** Borrador que no llega al pedido mínimo del proveedor: no se aprueba directo. */
+    boolean isBelowMinimum(Long orderId);
+
+    /** Lo que queda del presupuesto semanal: el semanal menos lo aprobado desde el lunes. */
+    BigDecimal remainingWeeklyBudget();
 
     PurchaseOrder continueDespiteBudget(Long orderId, Long adminUserId);
 

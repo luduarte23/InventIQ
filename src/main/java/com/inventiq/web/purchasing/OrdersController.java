@@ -45,7 +45,16 @@ public class OrdersController {
 
     @GetMapping("/orders")
     public String list(Model model) {
-        model.addAttribute("orders", purchasing.allOrders());
+        List<PurchaseOrder> all = purchasing.allOrders();
+        model.addAttribute("orders", all);
+        // Borradores fuera del presupuesto (en vivo) y los que además se pueden aplazar o completar.
+        List<PurchaseOrder> drafts = all.stream().filter(o -> o.getStatus() == OrderStatus.DRAFT).toList();
+        model.addAttribute("overBudget", drafts.stream().filter(o -> purchasing.isOverBudget(o.getId()))
+                .map(PurchaseOrder::getId).collect(Collectors.toSet()));
+        model.addAttribute("belowMinimum", drafts.stream().filter(o -> purchasing.isBelowMinimum(o.getId()))
+                .map(PurchaseOrder::getId).collect(Collectors.toSet()));
+        model.addAttribute("needsDecision", drafts.stream().filter(o -> purchasing.needsBudgetDecision(o.getId()))
+                .map(PurchaseOrder::getId).collect(Collectors.toSet()));
         model.addAttribute("supplierNames", catalog.allSuppliers().stream()
                 .collect(Collectors.toMap(Supplier::getId, Supplier::getName)));
         return "orders/list";
@@ -73,6 +82,9 @@ public class OrdersController {
                     .reduce(order.getTotalCost(), BigDecimal::add));
         }
         model.addAttribute("budgetDecision", purchasing.needsBudgetDecision(orderId));
+        model.addAttribute("overBudget", purchasing.isOverBudget(orderId));
+        model.addAttribute("belowMinimum", purchasing.isBelowMinimum(orderId));
+        model.addAttribute("remainingBudget", purchasing.remainingWeeklyBudget());
         return "orders/detail";
     }
 
@@ -161,4 +173,4 @@ public class OrdersController {
         }
         return "redirect:/orders/" + orderId;
     }
-}
+}

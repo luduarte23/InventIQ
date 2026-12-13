@@ -132,6 +132,10 @@ class OrdersScreenTest {
 
     @Test
     void aDraftIsEditedApprovedFromTheListAndSent() throws Exception {
+        // Con presupuesto: el borrador de 24.000 cabe en lo que queda de la semana.
+        Settings config = settings.get();
+        config.changeWeeklyBudget(new BigDecimal("500000"));
+        settings.save(config);
         mockMvc.perform(post("/orders/" + orderId + "/lines").with(realAdmin()).with(csrf())
                         .param("productId", productId.toString())
                         .param("quantity", "12")
@@ -150,4 +154,4 @@ class OrdersScreenTest {
                 .andExpect(redirectedUrl("/orders/" + orderId));
         assertEquals(OrderStatus.SENT, orders.findById(orderId).orElseThrow().getStatus());
     }
-}
+}

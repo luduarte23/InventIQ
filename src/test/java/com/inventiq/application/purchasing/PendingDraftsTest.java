@@ -75,11 +75,24 @@ class PendingDraftsTest {
     }
 
     @Test
-    void aDeferredDraftIsMarkedForADecisionInsteadOfApproval() {
-        PurchaseOrder deferred = draft(1L, NOW);
-        deferred.deferByBudget();
-        orders.save(deferred);
+    void aDraftOverWhatIsLeftOfTheWeekIsMarkedForADecision() {
+        // Presupuesto de 500.000: se aprobaron 489.500 esta semana y quedan 10.500.
+        PurchaseOrder spent = PurchaseOrder.draft(2L, NOW);
+        spent.addLine(new PurchaseOrderLine(null, null, 8L, 1, 0, new BigDecimal("489500"), false));
+        spent.approve(NOW);
+        orders.save(spent);
+        draft(1L, NOW);
 
-        assertTrue(service.pendingDrafts().get(0).needsBudgetDecision());
+        PendingDraft pending = service.pendingDrafts().get(0);
+        assertTrue(pending.needsBudgetDecision());
+        assertFalse(pending.belowMinimum());
     }
-}
+
+    @Test
+    void aDraftBelowTheSupplierMinimumIsMarked() {
+        suppliers.add(new Supplier(3L, "Bavaria", "+573005550003", 2, new BigDecimal("50000"), null, true));
+        draft(3L, NOW);
+
+        assertTrue(service.pendingDrafts().get(0).belowMinimum());
+    }
+}

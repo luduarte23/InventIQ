@@ -97,14 +97,20 @@
          administrador decide. Estos botones reemplazan a "Aprobar". -->
     <th:block th:if="${budgetDecision}">
         <h2>Decidir el pedido</h2>
-        <p class="mensaje aviso" th:if="${order.deferredByBudget}">
-            Este pedido está aplazado: no cabe en el presupuesto de la semana. Si lo dejas aplazado,
-            el próximo análisis de reabastecimiento lo vuelve a evaluar.</p>
-        <p class="mensaje aviso" th:unless="${order.deferredByBudget}">
-            Este pedido no llega al mínimo del proveedor y el presupuesto no alcanza para completarlo.</p>
+        <p class="mensaje aviso" th:if="${overBudget and order.deferredByBudget}">
+            Este pedido está aplazado: no cabe en lo que queda del presupuesto de la semana
+            (<span th:text="${@formats.pesos(remainingBudget)}">$ 200.000</span>). Puedes aprobarlo igual
+            o dejarlo aplazado: el próximo análisis de reabastecimiento lo vuelve a evaluar.</p>
+        <p class="mensaje aviso" th:if="${overBudget and !order.deferredByBudget}">
+            Este pedido no cabe en lo que queda del presupuesto de la semana
+            (<span th:text="${@formats.pesos(remainingBudget)}">$ 200.000</span>). Puedes aprobarlo igual
+            o aplazarlo: el próximo análisis de reabastecimiento lo vuelve a evaluar.</p>
+        <p class="mensaje aviso" th:if="${belowMinimum or !overBudget}">
+            Este pedido no llega al mínimo del proveedor, así que no se aprueba directo. Agrega productos
+            (las sugerencias de arriba ayudan a llegar) o decide: continuar igual o aplazarlo.</p>
         <div class="acciones">
             <form method="post" th:action="@{/orders/{id}/continue(id=${order.id})}">
-                <button type="submit">Continuar con el borrador</button>
+                <button type="submit">Continuar con el borrador (aprobar igual)</button>
             </form>
             <form method="post" th:action="@{/orders/{id}/defer(id=${order.id})}">
                 <button type="submit" class="secundario">Aplazar al siguiente periodo</button>

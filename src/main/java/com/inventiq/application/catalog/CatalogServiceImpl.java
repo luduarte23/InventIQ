@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.inventiq.application.replenishment.ReplenishmentService;
 import com.inventiq.domain.model.Alert;
 import com.inventiq.domain.model.AlertType;
 import com.inventiq.domain.model.Product;
@@ -24,12 +25,14 @@ public class CatalogServiceImpl implements CatalogService {
     private final ProductRepository products;
     private final SupplierRepository suppliers;
     private final AlertRepository alerts;
+    private final ReplenishmentService replenishment;
 
     public CatalogServiceImpl(ProductRepository products, SupplierRepository suppliers,
-                              AlertRepository alerts) {
+                              AlertRepository alerts, ReplenishmentService replenishment) {
         this.products = products;
         this.suppliers = suppliers;
         this.alerts = alerts;
+        this.replenishment = replenishment;
     }
 
     // ---------- Productos ----------
@@ -78,6 +81,8 @@ public class CatalogServiceImpl implements CatalogService {
         if (saved.hasSupplier()) {
             resolveMissingSupplierAlerts(saved.getId());
         }
+        // Los borradores abiertos con este producto toman ya el costo y el proveedor nuevos.
+        replenishment.refreshDraftsFor(saved.getId());
         return saved;
     }
 
@@ -102,6 +107,7 @@ public class CatalogServiceImpl implements CatalogService {
             product.deactivate();
         }
         products.save(product);
+        replenishment.refreshDraftsFor(id);
     }
 
     // ---------- Proveedores ----------
@@ -187,4 +193,4 @@ public class CatalogServiceImpl implements CatalogService {
             throw new IllegalArgumentException("Los precios no pueden ser negativos");
         }
     }
-}
+}
