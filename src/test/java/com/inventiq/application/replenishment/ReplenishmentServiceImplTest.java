@@ -1,6 +1,7 @@
 package com.inventiq.application.replenishment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.inventiq.application.purchasing.DatabaseAlertService;
@@ -153,14 +154,15 @@ class ReplenishmentServiceImplTest {
     }
 
     @Test
-    void withoutBudgetToReachTheMinimumItSuggestsNothingAndRaisesAnAlert() {
+    void withoutBudgetToReachTheMinimumItStillSuggestsAndRaisesAnAlert() {
         suppliers.add(new Supplier(3L, "Nutresa", "+573005550002", 3, new BigDecimal("500000"), null, true));
         products.save(product(2L, 3L, 0));
         sell(2L, 3, 1, 30);
         settings.save(Settings.withDefaults(new BigDecimal("400000"), "+573001234567"));
         PurchaseOrder draft = draft(3L, 1L, 160, "2500");
 
-        assertTrue(service.suggestMoqCompletion(draft.getId()).isEmpty());
+        // El presupuesto es una guía: sugiere igual y avisa que completarlo se pasa.
+        assertFalse(service.suggestMoqCompletion(draft.getId()).isEmpty());
         assertEquals(AlertType.ORDER_BELOW_MOQ_NO_BUDGET, alerts.findUnresolved().get(0).getType());
     }
 

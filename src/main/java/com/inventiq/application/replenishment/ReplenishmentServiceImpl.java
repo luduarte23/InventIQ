@@ -292,6 +292,9 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
         return moqCompletion(findOrder(orderId), false);
     }
 
+    /** Sin tope de presupuesto para calcular las sugerencias (el tope se mira aparte). */
+    private static final BigDecimal NO_LIMIT = new BigDecimal("1000000000000");
+
     private List<OrderLineSuggestion> moqCompletion(PurchaseOrder order, boolean recordInAudit) {
         Long orderId = order.getId();
         Optional<Supplier> supplier = order.getSupplierId() == null ? Optional.empty()
@@ -314,13 +317,16 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
             }
         }
         int orderUnits = order.getLines().stream().mapToInt(PurchaseOrderLine::getQuantityOrdered).sum();
+        // El presupuesto es una guía: las sugerencias salen aunque completar el pedido se pase de
+        // lo que queda de la semana. En ese caso, además, queda la alerta en el inicio.
         MoqCompletionResult result = new MoqCompletion().complete(supplier.get(), order.getTotalCost(),
-                orderUnits, candidates, config.getReviewPeriodDays(),
-                WeeklyBudget.remaining(config.getWeeklyBudget(), orders, clock));
-        if (result.blockedByBudget()) {
+                orderUnits, candidates, config.getReviewPeriodDays(), NO_LIMIT);
+        BigDecimal remaining = WeeklyBudget.remaining(config.getWeeklyBudget(), orders, clock);
+        if (order.getTotalCost().add(result.extraCost()).compareTo(remaining) > 0) {
             alerts.raise(AlertType.ORDER_BELOW_MOQ_NO_BUDGET, "El pedido a " + supplier.get().getName()
                     + " no llega al mínimo y el presupuesto no alcanza", "PurchaseOrder", orderId);
-        } else if (recordInAudit && !result.suggestions().isEmpty()) {
+        }
+        if (recordInAudit && !result.suggestions().isEmpty()) {
             audit.record(AuditAction.MOQ_SUGGESTION_MADE, "PurchaseOrder", orderId,
                     result.suggestions().size() + " productos sugeridos por " + Pesos.format(result.extraCost()), null);
         }

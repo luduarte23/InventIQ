@@ -47,13 +47,11 @@ public class OrdersController {
     public String list(Model model) {
         List<PurchaseOrder> all = purchasing.allOrders();
         model.addAttribute("orders", all);
-        // Borradores fuera del presupuesto (en vivo) y los que además se pueden aplazar o completar.
+        // Borradores fuera del presupuesto y bajo el mínimo del proveedor, mirados en vivo.
         List<PurchaseOrder> drafts = all.stream().filter(o -> o.getStatus() == OrderStatus.DRAFT).toList();
         model.addAttribute("overBudget", drafts.stream().filter(o -> purchasing.isOverBudget(o.getId()))
                 .map(PurchaseOrder::getId).collect(Collectors.toSet()));
         model.addAttribute("belowMinimum", drafts.stream().filter(o -> purchasing.isBelowMinimum(o.getId()))
-                .map(PurchaseOrder::getId).collect(Collectors.toSet()));
-        model.addAttribute("needsDecision", drafts.stream().filter(o -> purchasing.needsBudgetDecision(o.getId()))
                 .map(PurchaseOrder::getId).collect(Collectors.toSet()));
         model.addAttribute("supplierNames", catalog.allSuppliers().stream()
                 .collect(Collectors.toMap(Supplier::getId, Supplier::getName)));

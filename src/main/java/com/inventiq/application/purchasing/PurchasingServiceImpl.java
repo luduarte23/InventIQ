@@ -333,7 +333,12 @@ public class PurchasingServiceImpl implements PurchasingService {
                         edit.quantityOrdered(), 0, product.getUnitCost(), edit.addedByMoq()));
             }
         }
-        return orders.save(order);
+        PurchaseOrder saved = orders.save(order);
+        // Si con los cambios ya llega al mínimo, la alerta "bajo el mínimo" deja de aplicar.
+        if (saved.getSupplierId() != null && missingMinimum(saved) == null) {
+            resolveMoqAlerts(orderId);
+        }
+        return saved;
     }
 
     @Override
@@ -349,7 +354,7 @@ public class PurchasingServiceImpl implements PurchasingService {
         if (minimum != null) {
             throw new IllegalStateException("El pedido #" + orderId + " no llega al mínimo de "
                     + supplierOf(order).getName() + " (" + minimum + "): agrega productos con las "
-                    + "sugerencias o decide en el pedido si continuar o aplazarlo");
+                    + "sugerencias o aplázalo");
         }
         // El presupuesto es una guía, no un tope: el administrador puede aprobar aunque se pase.
         // En ese caso queda dicho en la auditoría y se quita la marca de aplazado.
@@ -484,6 +489,13 @@ public class PurchasingServiceImpl implements PurchasingService {
     public PurchaseOrder continueDespiteBudget(Long orderId, Long adminUserId) {
         PurchaseOrder order = getOrder(orderId);
         supplierOf(order);
+        // Pasarse del presupuesto se permite; quedar por debajo del mínimo del proveedor, no.
+        String minimum = missingMinimum(order);
+        if (minimum != null) {
+            throw new IllegalStateException("El pedido #" + orderId + " no llega al mínimo de "
+                    + supplierOf(order).getName() + " (" + minimum + "): agrega las sugerencias "
+                    + "o aplázalo");
+        }
         order.continueDespiteBudget(Instant.now(clock));
         PurchaseOrder saved = orders.save(order);
         audit.record(AuditAction.ORDER_APPROVED, "PurchaseOrder", orderId,

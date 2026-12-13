@@ -36,6 +36,7 @@
                 <td class="dinero" th:text="${@formats.pesos(o.totalCost)}">$ 21.000</td>
                 <td>
                     <div class="acciones">
+                        <!-- "Ver" abre el detalle: ahí están las sugerencias, aplazar y cancelar. -->
                         <a class="boton contorno" th:href="@{/orders/{id}(id=${o.id})}">Ver</a>
                         <!-- NFR-02: aprobar desde la lista, sin entrar al detalle. El presupuesto
                              no es un tope: fuera de él también se puede aprobar ("Aprobar igual"). -->
@@ -44,9 +45,6 @@
                             <button type="submit" class="exito"
                                     th:text="${overBudget.contains(o.id)} ? 'Aprobar igual' : 'Aprobar'">Aprobar</button>
                         </form>
-                        <!-- Fuera del presupuesto o bajo el mínimo: en el detalle se puede aplazar (D10). -->
-                        <a class="boton atencion" th:if="${o.status.name() == 'DRAFT' and needsDecision.contains(o.id)}"
-                           th:href="@{/orders/{id}(id=${o.id})}">Decidir</a>
                     </div>
                 </td>
             </tr>
