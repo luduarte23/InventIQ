@@ -274,6 +274,138 @@ class ReplenishmentServiceImplTest {
         assertTrue(summary.describe().contains("entran 1 pedidos"));
     }
 
+    // ---------- Borradores que se actualizan (bugs del 13 dic) ----------
+
+    @Test
+    void changingTheSupplierMovesTheProductToTheDraftOfTheNewSupplier() {
+        products.save(productWithStock(1L, 1L, 10, 5));
+        Long oldDraft = service.generateDraftOrders().get(0).getId();
+        Product moved = products.findById(1L).get();
+        moved.assignSupplier(2L);
+        products.save(moved);
+
+        service.generateDraftOrders();
+
+        // El borrador viejo quedó vacío y se cancela; el producto está en el del proveedor 2.
+        assertEquals(OrderStatus.CANCELLED, orders.findById(oldDraft).get().getStatus());
+        List<PurchaseOrder> open = orders.findByStatus(OrderStatus.DRAFT);
+        assertEquals(1, open.size());
+        assertEquals(2L, open.get(0).getSupplierId());
+        assertEquals(1L, open.get(0).getLines().get(0).getProductId());
+    }
+
+    @Test
+    void assigningASupplierTakesTheProductOutOfTheOrderToReview() {
+        products.save(productWithStock(1L, null, 10, 5));
+        PurchaseOrder toReview = service.generateDraftOrders().get(0);
+        Product assigned = products.findById(1L).get();
+        assigned.assignSupplier(1L);
+        products.save(assigned);
+
+        service.generateDraftOrders();
+
+        assertEquals(OrderStatus.CANCELLED, orders.findById(toReview.getId()).get().getStatus());
+        assertEquals(1L, orders.findByStatus(OrderStatus.DRAFT).get(0).getSupplierId());
+    }
+
+    @Test
+    void aNewCostOrSafetyStockUpdatesTheLineOfTheOpenDraft() {
+        products.save(productWithStock(1L, 1L, 10, 5));
+        Long draftId = service.generateDraftOrders().get(0).getId();
+        Product changed = products.findById(1L).get();
+        changed.changePrices(new BigDecimal("3500"), new BigDecimal("2500"));
+        // Sin historial se pide hasta el stock de seguridad: con 10 y 5 en stock, faltan 5.
+        changed.changeSafetyStock(10);
+        products.save(changed);
+
+        service.generateDraftOrders();
+
+        PurchaseOrderLine line = orders.findById(draftId).get().getLines().get(0);
+        assertEquals(new BigDecimal("2500"), line.getUnitCost());
+        assertEquals(5, line.getQuantityOrdered());
+    }
+
+    @Test
+    void aProductThatNoLongerNeedsAnOrderLeavesTheDraft() {
+        products.save(productWithStock(1L, 1L, 10, 5));
+        products.save(productWithStock(2L, 1L, 10, 5));
+        Long draftId = service.generateDraftOrders().get(0).getId();
+        Product inactive = products.findById(2L).get();
+        inactive.deactivate();
+        products.save(inactive);
+
+        service.generateDraftOrders();
+
+        PurchaseOrder draft = orders.findById(draftId).get();
+        assertEquals(1, draft.getLines().size());
+        assertEquals(1L, draft.getLines().get(0).getProductId());
+    }
+
+    @Test
+    void editingOneProductUpdatesOnlyItsLinesRightAway() {
+        products.save(productWithStock(1L, 1L, 10, 5));
+        products.save(productWithStock(2L, 1L, 10, 5));
+        Long draftId = service.generateDraftOrders().get(0).getId();
+        // El 3 también necesita pedido, pero editar el 1 no debe crear borradores de otros.
+        products.save(productWithStock(3L, 2L, 10, 5));
+        Product edited = products.findById(1L).get();
+        edited.changePrices(new BigDecimal("3500"), new BigDecimal("2600"));
+        products.save(edited);
+
+        service.refreshDraftsFor(1L);
+
+        PurchaseOrder draft = orders.findById(draftId).get();
+        assertEquals(new BigDecimal("2600"), draft.getLines().stream()
+                .filter(l -> l.getProductId().equals(1L)).findFirst().get().getUnitCost());
+        assertEquals(1, orders.findByStatus(OrderStatus.DRAFT).size());
+    }
+
+    @Test
+    void aProductMovedToAnotherSupplierKeepsItsQuantity() {
+        products.save(productWithStock(1L, 1L, 10, 5));
+        products.save(productWithStock(2L, 1L, 10, 5));
+        PurchaseOrder draft = service.generateDraftOrders().get(0);
+        draft.updateLine(1L, 9, false);
+        orders.save(draft);
+        Product moved = products.findById(1L).get();
+        moved.assignSupplier(2L);
+        products.save(moved);
+
+        service.refreshDraftsFor(1L);
+
+        PurchaseOrder postobon = orders.findByStatus(OrderStatus.DRAFT).stream()
+                .filter(o -> o.getSupplierId().equals(2L)).findFirst().get();
+        assertEquals(9, postobon.getLines().get(0).getQuantityOrdered());
+        assertEquals(1, orders.findById(draft.getId()).get().getLines().size());
+    }
+
+    @Test
+    void whatIsAlreadyOnTheWayIsNotOrderedAgain() {
+        // Hay 5 en stock y 20 más en un pedido aprobado: 25 supera el ROP de 10.
+        products.save(productWithStock(1L, 1L, 10, 5));
+        PurchaseOrder onTheWay = draft(1L, 1L, 20, "2300");
+        onTheWay.approve(NOW);
+        orders.save(onTheWay);
+
+        assertTrue(service.generateDraftOrders().isEmpty());
+    }
+
+    @Test
+    void theAnalysisOnlyUsesWhatIsLeftOfTheWeeklyBudget() {
+        // 500.000 de presupuesto, ya se aprobaron 480.000 esta semana: quedan 20.000.
+        PurchaseOrder spent = draft(2L, 99L, 1, "480000");
+        spent.approve(NOW);
+        orders.save(spent);
+        products.save(productWithStock(1L, 1L, 0, 5));
+        sell(1L, 2, 1, 30);
+
+        ReplenishmentSummary summary = service.runReplenishmentAnalysis();
+
+        // El borrador de 43.700 cabía en 500.000 pero no en los 20.000 que quedan.
+        assertEquals(1, summary.budget().deferredOrderIds().size());
+        assertTrue(summary.budget().fundedOrderIds().isEmpty());
+    }
+
     private PurchaseOrder draft(Long supplierId, Long productId, int quantity, String unitCost) {
         return orders.save(new PurchaseOrder(null, supplierId, OrderStatus.DRAFT, false, false, NOW,
                 null, null, null, List.of(new PurchaseOrderLine(null, null, productId, quantity, 0,

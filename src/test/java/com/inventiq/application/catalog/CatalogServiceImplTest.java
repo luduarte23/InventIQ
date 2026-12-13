@@ -1,5 +1,9 @@
 package com.inventiq.application.catalog;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import com.inventiq.application.replenishment.ReplenishmentService;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -26,7 +30,8 @@ class CatalogServiceImplTest {
     private final InMemoryProductRepository products = new InMemoryProductRepository();
     private final InMemorySupplierRepository suppliers = new InMemorySupplierRepository();
     private final InMemoryAlertRepository alerts = new InMemoryAlertRepository();
-    private final CatalogServiceImpl service = new CatalogServiceImpl(products, suppliers, alerts);
+    private final ReplenishmentService replenishment = mock(ReplenishmentService.class);
+    private final CatalogServiceImpl service = new CatalogServiceImpl(products, suppliers, alerts, replenishment);
 
     private final Supplier alpina = suppliers.add(
             new Supplier(1L, "Alpina", "+573005550001", 3, null, null, true));
@@ -91,6 +96,8 @@ class CatalogServiceImplTest {
         assertFalse(updated.isPerishable());
         assertNull(updated.getSupplierId());
         assertEquals(4, updated.getSafetyStock());
+        // Los borradores abiertos con este producto se ponen al día enseguida.
+        verify(replenishment).refreshDraftsFor(10L);
     }
 
         // ---------- D12: la alerta se cierra al resolver el problema ----------
@@ -180,4 +187,4 @@ class CatalogServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.getSupplier(99L));
         assertNotNull(retired);
     }
-}
+}

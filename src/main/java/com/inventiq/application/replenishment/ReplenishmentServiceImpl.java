@@ -1,6 +1,7 @@
 package com.inventiq.application.replenishment;
 
 import com.inventiq.application.Pesos;
+import com.inventiq.application.WeeklyBudget;
 import com.inventiq.domain.model.AlertType;
 import com.inventiq.domain.model.AuditAction;
 import com.inventiq.domain.model.OrderStatus;
@@ -36,6 +37,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -99,34 +101,82 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
     }
 
     /**
-     * Agrupa por proveedor los productos con stock vendible en su ROP o por debajo, con la
-     * cantidad sugerida. Los productos sin proveedor van a un pedido "por revisar" con una alerta.
-     * No duplica: si el proveedor ya tiene un borrador abierto, le agrega lo que falte.
+     * Agrupa por proveedor los productos que hay que pedir, con la cantidad sugerida. Los productos
+     * sin proveedor van a un pedido "por revisar" con una alerta.
+     * <p>
+     * Antes de agregar, pone al día los borradores abiertos con los datos actuales: quita los
+     * productos que cambiaron de proveedor, se inactivaron o ya no hay que pedir, y recalcula la
+     * cantidad y el costo de los demás. Un borrador que queda sin productos se cancela.
+     * <p>
+     * "Hay que pedir" mira el stock vendible más lo que ya viene en pedidos aprobados o enviados,
+     * para no volver a pedir lo que está en camino.
      */
     @Override
     @Transactional
     public List<PurchaseOrder> generateDraftOrders() {
+        return syncDrafts(null);
+    }
+
+    /**
+     * Pone al día los borradores abiertos solo para un producto, apenas se edita en el catálogo
+     * (costo, proveedor, stock de seguridad, activo): no hay que esperar al análisis.
+     */
+    @Override
+    @Transactional
+    public List<PurchaseOrder> refreshDraftsFor(Long productId) {
+        return syncDrafts(Set.of(productId));
+    }
+
+    /**
+     * Actualiza las líneas de los borradores abiertos y agrega los productos que necesitan pedido.
+     * Con 'only' distinto de null solo toca esos productos.
+     */
+    private List<PurchaseOrder> syncDrafts(Set<Long> only) {
         Settings config = settings.get();
         Map<Long, Integer> sold = soldInWindow(config);
         Map<Long, Supplier> supplierById = supplierById();
-        LocalDate today = LocalDate.now(clock);
-        Map<Long, Integer> stockById = batches.availableStockByProduct(today);
+        Map<Long, Integer> positionById = stockPosition(LocalDate.now(clock));
+        List<Product> active = products.findAllActive();
+        Map<Long, Product> activeById = new HashMap<>();
+        for (Product product : active) {
+            activeById.put(product.getId(), product);
+        }
+
         Map<Long, PurchaseOrder> drafts = new HashMap<>();
+        Set<PurchaseOrder> changed = new LinkedHashSet<>();
+        List<PurchaseOrderLine> moved = new ArrayList<>();
         for (PurchaseOrder open : orders.findByStatus(OrderStatus.DRAFT)) {
+            if (refreshLines(open, only, activeById, positionById, supplierById, config, sold, moved)) {
+                changed.add(open);
+            }
             drafts.put(open.getSupplierId(), open);
         }
-        Set<PurchaseOrder> changed = new LinkedHashSet<>();
-        for (Product product : products.findAllActive()) {
-            int stock = stockById.getOrDefault(product.getId(), 0);
+
+        // Cambió de proveedor: la línea pasa al borrador del nuevo con la misma cantidad.
+        for (PurchaseOrderLine line : moved) {
+            Product product = activeById.get(line.getProductId());
             PurchaseOrder draft = drafts.computeIfAbsent(product.getSupplierId(),
                     supplierId -> PurchaseOrder.draft(supplierId, Instant.now(clock)));
-            if (!product.needsReorder(stock) || draft.getLines().stream()
-                    .anyMatch(line -> line.getProductId().equals(product.getId()))) {
+            if (!hasLine(draft, product.getId())) {
+                draft.addLine(new PurchaseOrderLine(null, draft.getId(), product.getId(),
+                        line.getQuantityOrdered(), 0, product.getUnitCost(), line.isAddedByMoq()));
+                changed.add(draft);
+            }
+        }
+
+        for (Product product : active) {
+            if (only != null && !only.contains(product.getId())) {
+                continue;
+            }
+            int position = positionById.getOrDefault(product.getId(), 0);
+            PurchaseOrder draft = drafts.computeIfAbsent(product.getSupplierId(),
+                    supplierId -> PurchaseOrder.draft(supplierId, Instant.now(clock)));
+            if (!product.needsReorder(position) || hasLine(draft, product.getId())) {
                 continue;
             }
             int quantity = ReorderPointCalculator.suggestedQuantity(velocityOf(product, config, sold),
                     leadTimeOf(product, supplierById), config.getReviewPeriodDays(),
-                    product.getSafetyStock(), stock);
+                    product.getSafetyStock(), position);
             draft.addLine(new PurchaseOrderLine(null, draft.getId(), product.getId(), quantity, 0,
                     product.getUnitCost(), false));
             changed.add(draft);
@@ -137,12 +187,94 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
         }
         List<PurchaseOrder> saved = new ArrayList<>();
         for (PurchaseOrder draft : changed) {
+            if (draft.getLines().isEmpty()) {
+                cancelEmptyDraft(draft);
+                continue;
+            }
             PurchaseOrder order = orders.save(draft);
             audit.record(AuditAction.DRAFT_ORDER_CREATED, "PurchaseOrder", order.getId(),
                     order.getLines().size() + " productos, total " + Pesos.format(order.getTotalCost()), null);
             saved.add(order);
         }
         return saved;
+    }
+
+    /**
+     * Pone al día las líneas de un borrador abierto. Devuelve true si cambió algo.
+     * Las líneas que el administrador agregó para llegar al mínimo conservan su cantidad;
+     * solo se actualiza su costo.
+     */
+    private boolean refreshLines(PurchaseOrder draft, Set<Long> only, Map<Long, Product> activeById,
+                                 Map<Long, Integer> positionById, Map<Long, Supplier> supplierById,
+                                 Settings config, Map<Long, Integer> sold, List<PurchaseOrderLine> moved) {
+        boolean changed = false;
+        for (PurchaseOrderLine line : List.copyOf(draft.getLines())) {
+            if (only != null && !only.contains(line.getProductId())) {
+                continue;
+            }
+            Product product = activeById.get(line.getProductId());
+            // Inactivo: sale del borrador. De otro proveedor: pasa al borrador de su proveedor.
+            if (product == null || !Objects.equals(product.getSupplierId(), draft.getSupplierId())) {
+                draft.removeLine(line.getProductId());
+                if (product != null) {
+                    moved.add(line);
+                }
+                changed = true;
+                continue;
+            }
+            int quantity = line.getQuantityOrdered();
+            if (!line.isAddedByMoq()) {
+                int position = positionById.getOrDefault(product.getId(), 0);
+                if (!product.needsReorder(position)) {
+                    draft.removeLine(line.getProductId());
+                    changed = true;
+                    continue;
+                }
+                quantity = ReorderPointCalculator.suggestedQuantity(velocityOf(product, config, sold),
+                        leadTimeOf(product, supplierById), config.getReviewPeriodDays(),
+                        product.getSafetyStock(), position);
+            }
+            if (quantity != line.getQuantityOrdered()
+                    || product.getUnitCost().compareTo(line.getUnitCost()) != 0) {
+                draft.removeLine(line.getProductId());
+                draft.addLine(new PurchaseOrderLine(null, draft.getId(), product.getId(), quantity, 0,
+                        product.getUnitCost(), line.isAddedByMoq()));
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /** Un borrador que se quedó sin productos ya no sirve: se cancela y queda en la auditoría. */
+    private void cancelEmptyDraft(PurchaseOrder draft) {
+        if (draft.getId() == null) {
+            return;
+        }
+        draft.cancel();
+        orders.save(draft);
+        audit.record(AuditAction.ORDER_CANCELLED, "PurchaseOrder", draft.getId(),
+                "Sin productos por pedir: sus productos cambiaron de proveedor, se desactivaron o ya tienen stock", null);
+    }
+
+    private static boolean hasLine(PurchaseOrder order, Long productId) {
+        return order.getLines().stream().anyMatch(line -> line.getProductId().equals(productId));
+    }
+
+    /**
+     * Stock vendible más lo que falta por llegar de pedidos aprobados, enviados o recibidos en
+     * parte. Es lo que se compara con el punto de reorden.
+     */
+    private Map<Long, Integer> stockPosition(LocalDate today) {
+        Map<Long, Integer> position = new HashMap<>(batches.availableStockByProduct(today));
+        for (OrderStatus status : List.of(OrderStatus.APPROVED, OrderStatus.SENT,
+                OrderStatus.PARTIALLY_RECEIVED)) {
+            for (PurchaseOrder order : orders.findByStatus(status)) {
+                for (PurchaseOrderLine line : order.getLines()) {
+                    position.merge(line.getProductId(), line.pendingQuantity(), Integer::sum);
+                }
+            }
+        }
+        return position;
     }
 
     /**
@@ -183,7 +315,8 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
         }
         int orderUnits = order.getLines().stream().mapToInt(PurchaseOrderLine::getQuantityOrdered).sum();
         MoqCompletionResult result = new MoqCompletion().complete(supplier.get(), order.getTotalCost(),
-                orderUnits, candidates, config.getReviewPeriodDays(), config.getWeeklyBudget());
+                orderUnits, candidates, config.getReviewPeriodDays(),
+                WeeklyBudget.remaining(config.getWeeklyBudget(), orders, clock));
         if (result.blockedByBudget()) {
             alerts.raise(AlertType.ORDER_BELOW_MOQ_NO_BUDGET, "El pedido a " + supplier.get().getName()
                     + " no llega al mínimo y el presupuesto no alcanza", "PurchaseOrder", orderId);
@@ -222,7 +355,7 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
             order.deferByBudget();
             orders.save(order);
             audit.record(AuditAction.ORDER_DEFERRED_BY_BUDGET, "PurchaseOrder", id,
-                    "No cabe en el presupuesto de " + Pesos.format(availableBudget), null);
+                    "No cabe en lo que queda del presupuesto: " + Pesos.format(availableBudget), null);
         }
         for (Long id : allocation.fundedOrderIds()) {
             PurchaseOrder order = findOrder(id);
@@ -249,7 +382,9 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
         }
         List<Long> openDrafts = orders.findByStatus(OrderStatus.DRAFT).stream()
                 .map(PurchaseOrder::getId).toList();
-        BudgetResult budget = prioritizeUnderBudget(openDrafts, settings.get().getWeeklyBudget());
+        // Solo compite lo que queda de la semana: lo ya aprobado desde el lunes no se vuelve a repartir.
+        BudgetResult budget = prioritizeUnderBudget(openDrafts,
+                WeeklyBudget.remaining(settings.get().getWeeklyBudget(), orders, clock));
         return new ReplenishmentSummary(updated, drafts, budget);
     }
 
@@ -262,14 +397,16 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
         Map<Long, Supplier> supplierById = supplierById();
         LocalDate today = LocalDate.now(clock);
         Map<Long, Integer> stockById = batches.availableStockByProduct(today);
+        Map<Long, Integer> positionById = stockPosition(today);
         List<ReorderStatus> rows = new ArrayList<>();
         for (Product product : products.findAllActive()) {
             int stock = stockById.getOrDefault(product.getId(), 0);
+            int position = positionById.getOrDefault(product.getId(), 0);
             Optional<BigDecimal> velocity = velocityOf(product, config, sold);
-            boolean needsReorder = product.needsReorder(stock);
+            boolean needsReorder = product.needsReorder(position);
             int quantity = needsReorder ? ReorderPointCalculator.suggestedQuantity(velocity,
                     leadTimeOf(product, supplierById), config.getReviewPeriodDays(),
-                    product.getSafetyStock(), stock) : 0;
+                    product.getSafetyStock(), position) : 0;
             Supplier supplier = supplierById.get(product.getSupplierId());
             rows.add(new ReorderStatus(product.getId(), product.getBarcode(), product.getName(),
                     supplier == null ? "Sin proveedor" : supplier.getName(), stock,

@@ -61,6 +61,9 @@ class ReplenishmentControllerTest {
             return List.of(new PurchaseOrder(7L, 1L, OrderStatus.DRAFT, false, false, Instant.now(),
                     null, null, null, List.of(new PurchaseOrderLine(null, 7L, 1L, 19, 0, BigDecimal.TEN, false))));
         }
+        public List<PurchaseOrder> refreshDraftsFor(Long productId) {
+            return List.of();
+        }
         public List<OrderLineSuggestion> suggestMoqCompletion(Long orderId) {
             return List.of(new OrderLineSuggestion(2L, 21, new BigDecimal("50000"), "rota rápido"));
         }
