@@ -48,6 +48,9 @@ public interface PurchasingService {
     /** Borrador que no llega al pedido mínimo del proveedor: no se aprueba directo. */
     boolean isBelowMinimum(Long orderId);
 
+    /** Cuánto le falta al borrador para el mínimo del proveedor, en texto; null si ya llega. */
+    String minimumShortfall(Long orderId);
+
     /** Lo que queda del presupuesto semanal: el semanal menos lo aprobado desde el lunes. */
     BigDecimal remainingWeeklyBudget();
 

@@ -433,6 +433,14 @@ public class PurchasingServiceImpl implements PurchasingService {
 
     @Override
     @Transactional(readOnly = true)
+    public String minimumShortfall(Long orderId) {
+        PurchaseOrder order = getOrder(orderId);
+        return order.getStatus() == OrderStatus.DRAFT && order.getSupplierId() != null
+                ? missingMinimum(order) : null;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean isBelowMinimum(Long orderId) {
         PurchaseOrder order = getOrder(orderId);
         return order.getStatus() == OrderStatus.DRAFT && order.getSupplierId() != null
@@ -448,11 +456,13 @@ public class PurchasingServiceImpl implements PurchasingService {
         if (supplier.getMinOrderAmount() != null
                 && order.getTotalCost().compareTo(supplier.getMinOrderAmount()) < 0) {
             return "mínimo " + Pesos.format(supplier.getMinOrderAmount()) + ", va en "
-                    + Pesos.format(order.getTotalCost());
+                    + Pesos.format(order.getTotalCost()) + ", faltan "
+                    + Pesos.format(supplier.getMinOrderAmount().subtract(order.getTotalCost()));
         }
         int units = order.getLines().stream().mapToInt(PurchaseOrderLine::getQuantityOrdered).sum();
         if (supplier.getMinOrderUnits() != null && units < supplier.getMinOrderUnits()) {
-            return "mínimo " + supplier.getMinOrderUnits() + " unidades, va en " + units;
+            return "mínimo " + supplier.getMinOrderUnits() + " unidades, va en " + units + ", faltan "
+                    + (supplier.getMinOrderUnits() - units);
         }
         return null;
     }

@@ -27,6 +27,7 @@ import com.inventiq.domain.rules.MoqCompletionResult;
 import com.inventiq.domain.rules.ReorderPointCalculator;
 import com.inventiq.domain.rules.SalesVelocityCalculator;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -330,9 +331,68 @@ public class ReplenishmentServiceImpl implements ReplenishmentService {
             audit.record(AuditAction.MOQ_SUGGESTION_MADE, "PurchaseOrder", orderId,
                     result.suggestions().size() + " productos sugeridos por " + Pesos.format(result.extraCost()), null);
         }
-        return result.suggestions().stream().map(s -> new OrderLineSuggestion(s.productId(),
-                s.quantity(), s.lineCost(), "Se vende " + velocityById.get(s.productId()).toPlainString()
-                        + " por día; ayuda a llegar al pedido mínimo")).toList();
+        List<OrderLineSuggestion> suggestions = new ArrayList<>(result.suggestions().stream()
+                .map(s -> new OrderLineSuggestion(s.productId(), s.quantity(), s.lineCost(),
+                        "Se vende " + velocityById.get(s.productId()).toPlainString()
+                                + " por día; ayuda a llegar al pedido mínimo")).toList());
+        topUpToMinimum(order, supplier.get(), config, sold, suggestions);
+        return suggestions;
+    }
+
+    /**
+     * Las sugerencias no piden más de lo que se vende en el periodo de revisión. Si con todas
+     * todavía no se llega al mínimo (por ejemplo, el proveedor tiene pocos productos), se sube
+     * la cantidad del producto que más se vende hasta llegar justo al mínimo.
+     */
+    private void topUpToMinimum(PurchaseOrder order, Supplier supplier, Settings config,
+                                Map<Long, Integer> sold, List<OrderLineSuggestion> suggestions) {
+        BigDecimal total = order.getTotalCost();
+        int units = order.getLines().stream().mapToInt(PurchaseOrderLine::getQuantityOrdered).sum();
+        for (OrderLineSuggestion s : suggestions) {
+            total = total.add(s.lineCost());
+            units += s.suggestedQuantity();
+        }
+        BigDecimal missingAmount = supplier.getMinOrderAmount() == null ? BigDecimal.ZERO
+                : supplier.getMinOrderAmount().subtract(total);
+        int missingUnits = supplier.getMinOrderUnits() == null ? 0 : supplier.getMinOrderUnits() - units;
+        if (missingAmount.signum() <= 0 && missingUnits <= 0) {
+            return;
+        }
+        // El producto del proveedor que más se vende (en el pedido, sugerido o no).
+        Product best = null;
+        BigDecimal bestVelocity = BigDecimal.valueOf(-1);
+        for (Product product : products.findAllActive()) {
+            if (!supplier.getId().equals(product.getSupplierId()) || product.getUnitCost().signum() <= 0) {
+                continue;
+            }
+            BigDecimal velocity = velocityOf(product, config, sold).orElse(BigDecimal.ZERO);
+            if (velocity.compareTo(bestVelocity) > 0) {
+                best = product;
+                bestVelocity = velocity;
+            }
+        }
+        if (best == null) {
+            return;
+        }
+        int extra = Math.max(missingUnits, missingAmount.signum() <= 0 ? 0
+                : missingAmount.divide(best.getUnitCost(), 0, RoundingMode.CEILING).intValue());
+        Long productId = best.getId();
+        int current = order.getLines().stream().filter(l -> l.getProductId().equals(productId))
+                .mapToInt(PurchaseOrderLine::getQuantityOrdered).sum();
+        OrderLineSuggestion previous = suggestions.stream().filter(s -> s.productId().equals(productId))
+                .findFirst().orElse(null);
+        if (previous != null) {
+            suggestions.remove(previous);
+            current += previous.suggestedQuantity();
+        }
+        BigDecimal extraCost = previous == null ? BigDecimal.ZERO : previous.lineCost();
+        extraCost = extraCost.add(best.getUnitCost().multiply(BigDecimal.valueOf(extra)))
+                .setScale(2, RoundingMode.HALF_UP);
+        // Para un producto que ya está en el pedido, la cantidad sugerida es la nueva cantidad
+        // de su línea; el costo es solo lo que se agrega.
+        int quantity = previous == null && current == 0 ? extra : current + extra;
+        suggestions.add(new OrderLineSuggestion(productId, quantity, extraCost,
+                "Es el que más se vende; con " + quantity + " unidades el pedido llega al mínimo"));
     }
 
     /**

@@ -108,8 +108,10 @@
             (<span th:text="${@formats.pesos(remainingBudget)}">$ 200.000</span>). Puedes aprobarlo igual
             o aplazarlo: el próximo análisis de reabastecimiento lo vuelve a evaluar.</p>
         <p class="mensaje aviso" th:if="${belowMinimum}">
-            Este pedido no llega al mínimo del proveedor, así que no se puede aprobar. Agrega productos
-            (las sugerencias de arriba ayudan a llegar) o aplázalo.</p>
+            Este pedido no llega al mínimo del proveedor
+            (<span th:text="${minimumShortfall}">mínimo $ 600.000, va en $ 544.550, faltan $ 55.450</span>),
+            así que no se puede aprobar. Agrega productos (las sugerencias de arriba ayudan a llegar)
+            o aplázalo.</p>
         <p class="mensaje aviso" th:if="${!belowMinimum and !overBudget}">
             El análisis marcó este pedido para revisar el presupuesto. Puedes aprobarlo o aplazarlo.</p>
         <div class="acciones">

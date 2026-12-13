@@ -82,6 +82,7 @@ public class OrdersController {
         model.addAttribute("budgetDecision", purchasing.needsBudgetDecision(orderId));
         model.addAttribute("overBudget", purchasing.isOverBudget(orderId));
         model.addAttribute("belowMinimum", purchasing.isBelowMinimum(orderId));
+        model.addAttribute("minimumShortfall", purchasing.minimumShortfall(orderId));
         model.addAttribute("remainingBudget", purchasing.remainingWeeklyBudget());
         return "orders/detail";
     }
