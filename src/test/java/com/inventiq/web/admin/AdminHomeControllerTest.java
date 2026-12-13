@@ -35,7 +35,7 @@ class AdminHomeControllerTest {
 
     @Test
     void theHomeShowsTheDraftsAwaitingApproval() {
-        List<PendingDraft> drafts = List.of(new PendingDraft(4L, "Alpina", 2, new BigDecimal("21000.00"), false));
+        List<PendingDraft> drafts = List.of(new PendingDraft(4L, "Alpina", 2, new BigDecimal("21000.00"), false, false));
         when(purchasing.pendingDrafts()).thenReturn(drafts);
         ExtendedModelMap model = new ExtendedModelMap();
 
@@ -75,4 +75,4 @@ class AdminHomeControllerTest {
             resolved.add(alertId);
         }
     }
-}
+}

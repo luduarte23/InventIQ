@@ -26,8 +26,10 @@ import com.inventiq.domain.model.Product;
 import com.inventiq.domain.model.PurchaseOrder;
 import com.inventiq.domain.model.PurchaseOrderLine;
 import com.inventiq.domain.model.Role;
+import com.inventiq.domain.model.Settings;
 import com.inventiq.domain.model.Supplier;
 import com.inventiq.domain.port.ProductRepository;
+import com.inventiq.domain.port.SettingsRepository;
 import com.inventiq.domain.port.PurchaseOrderRepository;
 import com.inventiq.domain.port.SupplierRepository;
 import com.inventiq.domain.port.UserRepository;
@@ -47,11 +49,16 @@ class Nfr02ApprovalClicksTest {
     @Autowired private SupplierRepository suppliers;
     @Autowired private ProductRepository products;
     @Autowired private PurchaseOrderRepository orders;
+    @Autowired private SettingsRepository settings;
 
     private Long orderId;
 
     @BeforeEach
     void aDraftWaitingForApproval() {
+        // Con presupuesto: el borrador de 20.000 cabe en lo que queda de la semana.
+        Settings config = settings.get();
+        config.changeWeeklyBudget(new BigDecimal("500000"));
+        settings.save(config);
         Long supplierId = suppliers.save(new Supplier(null, "Proveedor de prueba D13", "+573001112277",
                 2, null, null, true)).getId();
         Long productId = products.save(new Product(null, "9990009990041", "Producto de prueba D13",
@@ -93,15 +100,16 @@ class Nfr02ApprovalClicksTest {
     }
 
     @Test
-    void aDeferredDraftOffersToDecideInsteadOfApprove() throws Exception {
-        PurchaseOrder draft = orders.findById(orderId).orElseThrow();
-        draft.deferByBudget();
-        orders.save(draft);
+    void aDraftOverTheBudgetCanBeApprovedAnywayOrDecided() throws Exception {
+        // Solo quedan 10.000 en la semana y el borrador va en 20.000.
+        Settings config = settings.get();
+        config.changeWeeklyBudget(new BigDecimal("10000"));
+        settings.save(config);
 
         mockMvc.perform(get("/admin").with(TestUsers.admin()))
                 .andExpect(content().string(containsString("Decidir")))
-                .andExpect(content().string(not(
-                        containsString("/orders/" + orderId + "/approve"))));
+                .andExpect(content().string(containsString("Aprobar igual")))
+                .andExpect(content().string(containsString("/orders/" + orderId + "/approve")));
     }
 
     @Test
@@ -110,4 +118,4 @@ class Nfr02ApprovalClicksTest {
                         .with(realAdmin()).with(csrf()))
                 .andExpect(redirectedUrl("/orders"));
     }
-}
+}

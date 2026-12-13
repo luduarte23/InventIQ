@@ -2,6 +2,7 @@ package com.inventiq.application.purchasing;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -59,6 +60,14 @@ class OrderBudgetDecisionTest {
         return orders.save(order);
     }
 
+    /** Borrador de $ 450.000 de un proveedor sin pedido mínimo (proveedor 7). */
+    private PurchaseOrder draftWithoutMinimum() {
+        suppliers.add(new Supplier(7L, "Alpina", "+573005550007", 3, null, null, true));
+        PurchaseOrder order = PurchaseOrder.draft(7L, NOW);
+        order.addLine(new PurchaseOrderLine(null, null, 61L, 30, 0, new BigDecimal("15000"), false));
+        return orders.save(order);
+    }
+
     private Alert moqAlertFor(PurchaseOrder order) {
         return alerts.save(Alert.raise(AlertType.ORDER_BELOW_MOQ_NO_BUDGET, "No llega al mínimo",
                 "PurchaseOrder", order.getId(), NOW));
@@ -85,16 +94,96 @@ class OrderBudgetDecisionTest {
 
     @Test
     void aNormalDraftOrAnApprovedOrderNeedsNoDecision() {
-        PurchaseOrder normal = draft();
+        PurchaseOrder normal = draftWithoutMinimum();
         PurchaseOrder approved = draft();
         moqAlertFor(approved);
-        approved.approve(NOW);
+        // Aprobado la semana pasada: no gasta el presupuesto de esta semana.
+        approved.approve(NOW.minus(Duration.ofDays(7)));
         orders.save(approved);
         alerts.save(Alert.raise(AlertType.NOTIFICATION_FAILED, "Otro tipo", "PurchaseOrder",
                 normal.getId(), NOW));
 
         assertFalse(service.needsBudgetDecision(normal.getId()));
         assertFalse(service.needsBudgetDecision(approved.getId()));
+    }
+
+    @Test
+    void aDraftThatDoesNotFitWhatIsLeftOfTheWeekIsMarkedButCanStillBeApproved() {
+        // Presupuesto de 500.000: se aprobó uno de 450.000 hoy, quedan 50.000.
+        PurchaseOrder spent = draftWithoutMinimum();
+        spent.approve(NOW);
+        orders.save(spent);
+        PurchaseOrder next = draftWithoutMinimum();
+
+        assertTrue(service.isOverBudget(next.getId()));
+        assertTrue(service.needsBudgetDecision(next.getId()));
+        assertEquals(0, new BigDecimal("50000").compareTo(service.remainingWeeklyBudget()));
+
+        // El presupuesto es una guía: el administrador lo aprueba igual y queda en la auditoría.
+        PurchaseOrder approved = service.approveOrder(next.getId(), ADMIN);
+
+        assertEquals(OrderStatus.APPROVED, approved.getStatus());
+        assertFalse(approved.isDeferredByBudget());
+        assertTrue(auditLogs.all().get(auditLogs.all().size() - 1).details().contains("fuera del presupuesto"));
+    }
+
+    @Test
+    void aDraftThatFitsIsNotOverBudget() {
+        PurchaseOrder order = draftWithoutMinimum();
+
+        assertFalse(service.isOverBudget(order.getId()));
+        assertFalse(service.isBelowMinimum(order.getId()));
+    }
+
+    @Test
+    void aDraftBelowTheSupplierMinimumCannotBeApprovedDirectly() {
+        // Café Premium pide $ 600.000 y el borrador va en $ 450.000 (cabe en el presupuesto).
+        PurchaseOrder order = draft();
+
+        assertTrue(service.isBelowMinimum(order.getId()));
+        assertTrue(service.needsBudgetDecision(order.getId()));
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> service.approveOrder(order.getId(), ADMIN));
+        assertTrue(error.getMessage().contains("no llega al mínimo"));
+        assertEquals(OrderStatus.DRAFT, orders.findById(order.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void raisingTheBudgetClosesTheAlertAndTheDeferralThatNoLongerApply() {
+        // Presupuesto de 500.000: llegar al mínimo de Café (600.000) no alcanza; el otro está aplazado.
+        PurchaseOrder cafe = draft();
+        Alert alert = moqAlertFor(cafe);
+        PurchaseOrder deferred = draftWithoutMinimum();
+        deferred.deferByBudget();
+        orders.save(deferred);
+        PurchaseOrder lowered = draftWithoutMinimum();
+
+        service.updateSettings(Settings.withDefaults(new BigDecimal("700000"), "+573001234567"), ADMIN);
+
+        assertTrue(alerts.findById(alert.getId()).orElseThrow().isResolved());
+        assertFalse(orders.findById(deferred.getId()).orElseThrow().isDeferredByBudget());
+        assertFalse(service.isOverBudget(lowered.getId()));
+    }
+
+    @Test
+    void aBudgetThatStillDoesNotReachTheMinimumKeepsTheAlert() {
+        PurchaseOrder cafe = draft();
+        Alert alert = moqAlertFor(cafe);
+
+        service.updateSettings(Settings.withDefaults(new BigDecimal("550000"), "+573001234567"), ADMIN);
+
+        assertFalse(alerts.findById(alert.getId()).orElseThrow().isResolved());
+    }
+
+    @Test
+    void aDraftBelowTheMinimumInUnitsIsAlsoBlocked() {
+        suppliers.add(new Supplier(8L, "Postobón", "+573005550008", 2, null, 50, true));
+        PurchaseOrder order = PurchaseOrder.draft(8L, NOW);
+        order.addLine(new PurchaseOrderLine(null, null, 62L, 10, 0, new BigDecimal("1000"), false));
+        Long id = orders.save(order).getId();
+
+        assertTrue(service.isBelowMinimum(id));
+        assertThrows(IllegalStateException.class, () -> service.approveOrder(id, ADMIN));
     }
 
     @Test
@@ -168,4 +257,4 @@ class OrderBudgetDecisionTest {
         assertEquals(1, entries.size());
         return entries.get(0);
     }
-}
+}

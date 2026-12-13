@@ -1,6 +1,8 @@
 package com.inventiq.application.purchasing;
 
 import com.inventiq.application.Pesos;
+import com.inventiq.application.WeeklyBudget;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -86,6 +88,7 @@ public class PurchasingServiceImpl implements PurchasingService {
     @Transactional
     public Settings updateSettings(Settings newSettings, Long adminUserId) {
         Settings current = settings.get();
+        boolean budgetChanged = current.getWeeklyBudget().compareTo(newSettings.getWeeklyBudget()) != 0;
         List<String> changes = new ArrayList<>();
         if (current.getWeeklyBudget().compareTo(newSettings.getWeeklyBudget()) != 0) {
             changes.add(change("presupuesto semanal", current.getWeeklyBudget(), newSettings.getWeeklyBudget()));
@@ -115,7 +118,33 @@ public class PurchasingServiceImpl implements PurchasingService {
         Settings saved = settings.save(current);
         audit.record(AuditAction.SETTINGS_CHANGED, "Settings", Settings.SINGLETON_ID,
                 String.join("; ", changes), adminUserId);
+        if (budgetChanged) {
+            reviewDraftsAgainstBudget();
+        }
         return saved;
+    }
+
+    /**
+     * Con un presupuesto nuevo, los borradores se vuelven a mirar: el aplazado que ya cabe deja
+     * de estar aplazado, y la alerta "bajo el mínimo sin presupuesto" se cierra si ahora alcanza
+     * para llegar al mínimo (o si el pedido ya llega). Si sigue sin alcanzar, la alerta sigue.
+     */
+    private void reviewDraftsAgainstBudget() {
+        BigDecimal remaining = remainingBudget();
+        for (PurchaseOrder draft : orders.findByStatus(OrderStatus.DRAFT)) {
+            if (draft.getSupplierId() == null) {
+                continue;
+            }
+            if (draft.isDeferredByBudget() && draft.getTotalCost().compareTo(remaining) <= 0) {
+                draft.clearBudgetDeferral();
+                orders.save(draft);
+            }
+            BigDecimal minimum = supplierOf(draft).getMinOrderAmount();
+            BigDecimal target = minimum == null ? draft.getTotalCost() : minimum.max(draft.getTotalCost());
+            if (missingMinimum(draft) == null || target.compareTo(remaining) <= 0) {
+                resolveMoqAlerts(draft.getId());
+            }
+        }
     }
 
     private static String change(String field, Object before, Object after) {
@@ -315,10 +344,26 @@ public class PurchasingServiceImpl implements PurchasingService {
             throw new IllegalArgumentException("El pedido " + orderId + " no tiene proveedor: "
                     + "asígnale uno a sus productos y genera los borradores de nuevo");
         }
-        order.approve(Instant.now(clock));
+        // El mínimo del proveedor sí es un tope: si no se llega, no se aprueba directo.
+        String minimum = missingMinimum(order);
+        if (minimum != null) {
+            throw new IllegalStateException("El pedido #" + orderId + " no llega al mínimo de "
+                    + supplierOf(order).getName() + " (" + minimum + "): agrega productos con las "
+                    + "sugerencias o decide en el pedido si continuar o aplazarlo");
+        }
+        // El presupuesto es una guía, no un tope: el administrador puede aprobar aunque se pase.
+        // En ese caso queda dicho en la auditoría y se quita la marca de aplazado.
+        boolean overBudget = exceedsBudget(order);
+        String detail = order.getLines().size() + " productos por " + Pesos.format(order.getTotalCost());
+        if (overBudget) {
+            detail += " (fuera del presupuesto: quedaban " + Pesos.format(remainingBudget()) + ")";
+            order.continueDespiteBudget(Instant.now(clock));
+        } else {
+            order.approve(Instant.now(clock));
+        }
         PurchaseOrder saved = orders.save(order);
-        audit.record(AuditAction.ORDER_APPROVED, "PurchaseOrder", orderId,
-                saved.getLines().size() + " productos por " + Pesos.format(saved.getTotalCost()), adminUserId);
+        audit.record(AuditAction.ORDER_APPROVED, "PurchaseOrder", orderId, detail, adminUserId);
+        resolveMoqAlerts(orderId);
         return saved;
     }
 
@@ -378,7 +423,59 @@ public class PurchasingServiceImpl implements PurchasingService {
         if (order.getStatus() != OrderStatus.DRAFT || order.getSupplierId() == null) {
             return false;
         }
-        return order.isDeferredByBudget() || !openMoqAlerts(orderId).isEmpty();
+        return exceedsBudget(order) || !openMoqAlerts(orderId).isEmpty() || missingMinimum(order) != null;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isBelowMinimum(Long orderId) {
+        PurchaseOrder order = getOrder(orderId);
+        return order.getStatus() == OrderStatus.DRAFT && order.getSupplierId() != null
+                && missingMinimum(order) != null;
+    }
+
+    /**
+     * Qué le falta al borrador para llegar al pedido mínimo del proveedor (valor o unidades),
+     * o null si ya llega o el proveedor no pide mínimo. Se mira en vivo con el total actual.
+     */
+    private String missingMinimum(PurchaseOrder order) {
+        Supplier supplier = supplierOf(order);
+        if (supplier.getMinOrderAmount() != null
+                && order.getTotalCost().compareTo(supplier.getMinOrderAmount()) < 0) {
+            return "mínimo " + Pesos.format(supplier.getMinOrderAmount()) + ", va en "
+                    + Pesos.format(order.getTotalCost());
+        }
+        int units = order.getLines().stream().mapToInt(PurchaseOrderLine::getQuantityOrdered).sum();
+        if (supplier.getMinOrderUnits() != null && units < supplier.getMinOrderUnits()) {
+            return "mínimo " + supplier.getMinOrderUnits() + " unidades, va en " + units;
+        }
+        return null;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isOverBudget(Long orderId) {
+        PurchaseOrder order = getOrder(orderId);
+        return order.getStatus() == OrderStatus.DRAFT && order.getSupplierId() != null && exceedsBudget(order);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal remainingWeeklyBudget() {
+        return remainingBudget();
+    }
+
+    /**
+     * El presupuesto se mira en vivo, con el total actual del borrador y lo que queda de la
+     * semana: lo aprobado o editado después del último análisis también cuenta.
+     */
+    private boolean exceedsBudget(PurchaseOrder order) {
+        return order.getTotalCost().compareTo(remainingBudget()) > 0;
+    }
+
+    /** Lo que queda del presupuesto semanal después de lo aprobado desde el lunes. */
+    private BigDecimal remainingBudget() {
+        return WeeklyBudget.remaining(settings.get().getWeeklyBudget(), orders, clock);
     }
 
     /** "Continuar con el borrador": se compra igual. El borrador queda aprobado (PurchaseOrder). */
@@ -458,9 +555,10 @@ public class PurchasingServiceImpl implements PurchasingService {
                 continue;
             }
             result.add(new PendingDraft(draft.getId(), supplierOf(draft).getName(),
-                    draft.getLines().size(), draft.getTotalCost(), needsBudgetDecision(draft.getId())));
+                    draft.getLines().size(), draft.getTotalCost(), needsBudgetDecision(draft.getId()),
+                    missingMinimum(draft) != null));
         }
         return result;
     }
     
-}
+}
